@@ -1,0 +1,406 @@
+//! 仅在确认后从当前核查结果导出，失败时保留已完成的项目。
+use super::*;
+use crate::job::{version, Destination};
+use citmate::{default_highlight_path, default_report_path, write_report, HighlightPalette};
+use std::sync::mpsc::{self, TryRecvError};
+
+#[derive(Default)]
+pub(super) struct Panel {
+    open: bool,
+    folder: Option<PathBuf>,
+    word: bool,
+    csv: bool,
+    worker: Option<Receiver<Vec<Receipt>>>,
+    saved: Vec<String>,
+    errors: Vec<String>,
+    reset_scroll: bool,
+}
+
+struct Receipt {
+    word: bool,
+    result: anyhow::Result<String>,
+}
+
+impl Panel {
+    pub(super) fn open(&mut self) {
+        *self = Self {
+            open: true,
+            word: true,
+            ..Default::default()
+        };
+    }
+
+    pub(super) fn is_open(&self) -> bool {
+        self.open
+    }
+
+    pub(super) fn running(&self) -> bool {
+        self.worker.is_some()
+    }
+
+    fn start(&mut self, doc: Arc<CheckedDocument>, palette: HighlightPalette) {
+        let base = self
+            .folder
+            .as_ref()
+            .unwrap()
+            .join(doc.input.file_name().unwrap());
+        self.start_files(
+            doc,
+            palette,
+            self.word.then(|| default_highlight_path(&base)),
+            self.csv.then(|| default_report_path(&base)),
+        );
+    }
+
+    fn start_files(
+        &mut self,
+        doc: Arc<CheckedDocument>,
+        palette: HighlightPalette,
+        word: Option<PathBuf>,
+        csv: Option<PathBuf>,
+    ) {
+        let (tx, rx) = mpsc::channel();
+        self.errors.clear();
+        self.worker = Some(rx);
+        std::thread::spawn(move || {
+            let mut results = Vec::new();
+            if let Some(path) = word {
+                let dest = Destination {
+                    path,
+                    overwrite: false,
+                };
+                let result = doc.highlight(&dest, palette, Default::default()).map(|s| {
+                    format!(
+                        "{}　已高亮 {} 处，跳过 {} 处",
+                        s.output_path.display(),
+                        s.highlighted,
+                        s.skipped
+                    )
+                });
+                results.push(Receipt { word: true, result });
+            }
+            if let Some(path) = csv {
+                let result = version(&doc.input).and_then(|stamp| {
+                    anyhow::ensure!(
+                        stamp == doc.version,
+                        "文稿自核查后已变化，请重新核查后导出 CSV。"
+                    );
+                    write_report(&doc.result.rows, &path, &doc.input, false)?;
+                    Ok(format!(
+                        "{}　共 {} 行",
+                        path.display(),
+                        doc.result.rows.len()
+                    ))
+                });
+                results.push(Receipt {
+                    word: false,
+                    result,
+                });
+            }
+            drop(doc);
+            let _ = tx.send(results);
+        });
+    }
+
+    pub(super) fn poll(&mut self) {
+        let Some(worker) = &self.worker else { return };
+        match worker.try_recv() {
+            Ok(items) => {
+                for receipt in items {
+                    match receipt.result {
+                        Ok(message) => {
+                            self.saved.push(message);
+                            if receipt.word {
+                                self.word = false
+                            } else {
+                                self.csv = false
+                            }
+                        }
+                        Err(error) => self.errors.push(format!("{error:#}")),
+                    }
+                }
+            }
+            Err(TryRecvError::Disconnected) => self
+                .errors
+                .push("导出任务意外结束，请检查输出目录。".into()),
+            Err(TryRecvError::Empty) => return,
+        }
+        self.worker = None;
+        self.reset_scroll = true;
+    }
+}
+
+impl ReferenceCheckerApp {
+    pub(super) fn can_export(&self) -> bool {
+        self.session.screen == AppScreen::Results
+            && self.session.result.is_some()
+            && !self.checking()
+            && !self.edits.busy()
+            && !self.edits.modal()
+            && !self.export.is_open()
+    }
+
+    pub(super) fn export_dialog(&mut self, ctx: &egui::Context) {
+        let panel = &mut self.export;
+        if !panel.open {
+            return;
+        }
+        let doc = &self.session.result.as_ref().unwrap().document;
+        let p = palette_ctx(ctx);
+        let running = panel.running();
+        let done = !running && !panel.saved.is_empty() && panel.errors.is_empty();
+        let mut submit = false;
+        let mut close = false;
+        let modal = widgets::dialog(ctx, "export", |ui| {
+            ui.set_width(530.);
+            widgets::dialog_title(
+                ui,
+                if done {
+                    "导出完成"
+                } else {
+                    "导出核查结果"
+                },
+            );
+            ui.add(egui::Label::new(doc.input.file_name().unwrap().to_string_lossy()).truncate())
+                .on_hover_text(doc.input.display().to_string());
+            ui.separator();
+            if !done {
+                ui.add_enabled_ui(!running, |ui| {
+                    widgets::checkbox(ui, &mut panel.word, "高亮 Word 副本");
+                    widgets::checkbox(ui, &mut panel.csv, "CSV 明细");
+                    let folder = panel
+                        .folder
+                        .get_or_insert_with(|| doc.input.parent().unwrap().to_owned());
+                    ui.horizontal(|ui| {
+                        if ui.add(widgets::button("更换目录…")).clicked() {
+                            if let Some(path) =
+                                rfd::FileDialog::new().set_directory(&*folder).pick_folder()
+                            {
+                                *folder = path;
+                            }
+                        }
+                        ui.add(egui::Label::new(folder.display().to_string()).truncate())
+                            .on_hover_text(folder.display().to_string());
+                    });
+                    ui.colored_label(
+                        p.text_dim,
+                        "导出全部核查结果，不受筛选和人工标记影响。只写新文件。",
+                    );
+                });
+            }
+            let mut scroll = widgets::dialog_scroll(ui, 150.);
+            if panel.reset_scroll {
+                scroll = scroll.vertical_scroll_offset(0.);
+                panel.reset_scroll = widgets::residual_scroll(ui);
+            }
+            scroll.show(ui, |ui| {
+                for message in &panel.saved {
+                    ui.colored_label(p.status_ink(p.success), message);
+                }
+                for error in &panel.errors {
+                    ui.colored_label(p.status_ink(p.error), error);
+                }
+            });
+            ui.separator();
+            if running {
+                ui.horizontal(|ui| {
+                    widgets::progress_mark(ui, p.accent);
+                    ui.label("正在写入新文件…");
+                });
+                return;
+            }
+            // 只接受导出框显示后新按下的回车，保留控件自身的键盘操作。
+            let enter = ui
+                .memory(|m| m.top_modal_layer() == Some(ui.layer_id()) && m.focused().is_none())
+                && ui.input_mut(|i| {
+                    let pressed = i.events.iter().any(|event| {
+                        matches!(
+                            event,
+                            egui::Event::Key {
+                                key: egui::Key::Enter,
+                                pressed: true,
+                                repeat: false,
+                                modifiers: egui::Modifiers::NONE,
+                                ..
+                            }
+                        )
+                    });
+                    pressed && i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
+                });
+            widgets::dialog_footer(ui, |ui| {
+                if done {
+                    close = widgets::primary_action(ui, "完成", true).clicked() || enter;
+                } else {
+                    let enabled = panel.word || panel.csv;
+                    let label = if panel.errors.is_empty() {
+                        "导出"
+                    } else {
+                        "重试导出"
+                    };
+                    submit = widgets::primary_action(ui, label, enabled)
+                        .on_disabled_hover_text("请至少选择一种文件格式")
+                        .clicked()
+                        || (enter && enabled);
+                    close = ui.add(widgets::button("取消")).clicked();
+                    if !enabled {
+                        ui.label("请至少选择一种文件格式");
+                    }
+                }
+            });
+        });
+        if !running && (close || modal.should_close()) {
+            panel.open = false;
+        } else if submit {
+            let rgb = |c: egui::Color32| [c.r(), c.g(), c.b()];
+            panel.start(
+                Arc::clone(doc),
+                HighlightPalette::new(rgb(p.success), rgb(p.warning), rgb(p.error)),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    impl Panel {
+        // 固定两项输出路径以复现重名，避开自动命名时的时钟差异。
+        pub(in crate::gui) fn run_test_pair(
+            &mut self,
+            doc: &Arc<CheckedDocument>,
+            word: &Path,
+            csv: &Path,
+        ) {
+            assert!(self.open && self.word && self.csv && !self.running());
+            self.start_files(
+                doc.clone(),
+                HighlightPalette::default(),
+                Some(word.to_owned()),
+                Some(csv.to_owned()),
+            );
+            // 回执到达前不推进界面帧，使测试中的滚轮余量与磁盘速度无关。
+            finish(self);
+        }
+    }
+
+    fn run(panel: &mut Panel, doc: &Arc<CheckedDocument>) {
+        panel.start(doc.clone(), HighlightPalette::default());
+        finish(panel);
+    }
+
+    fn finish(panel: &mut Panel) {
+        while panel.running() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            panel.poll();
+        }
+    }
+
+    fn example() -> Arc<CheckedDocument> {
+        let input = test_frame::manuscript("<w:p><w:r><w:t>示例[1]</w:t></w:r></w:p><w:p><w:r><w:t>参考文献</w:t></w:r></w:p><w:p><w:r><w:t>[1] 示例. 2020.</w:t></w:r></w:p>");
+        let options = CheckOptions::default();
+        Arc::new(CheckedDocument {
+            version: version(&input).unwrap(),
+            result: citmate::check_document(&input, &options).unwrap(),
+            input,
+            options,
+        })
+    }
+
+    #[test]
+    fn when_one_name_is_taken_only_that_export_is_retried() {
+        use std::fs;
+        for word_taken in [true, false] {
+            let doc = example();
+            let original = fs::read(&doc.input).unwrap();
+            let word = doc.input.with_extension("marked.docx");
+            let csv = doc.input.with_extension("csv");
+            let (busy, saved) = if word_taken {
+                (&word, &csv)
+            } else {
+                (&csv, &word)
+            };
+            fs::write(busy, b"existing").unwrap();
+            let mut panel = Panel::default();
+            panel.open();
+            panel.csv = true;
+            panel.start_files(
+                doc.clone(),
+                HighlightPalette::default(),
+                Some(word.clone()),
+                Some(csv.clone()),
+            );
+            finish(&mut panel);
+            assert_eq!((panel.word, panel.csv), (word_taken, !word_taken));
+            assert_eq!((panel.saved.len(), panel.errors.len()), (1, 1));
+            assert!(panel.saved[0].contains(&saved.display().to_string()));
+            assert!(panel.errors[0].contains(&busy.display().to_string()));
+            let bytes = fs::read(saved).unwrap();
+            let stamp = version(saved).unwrap();
+
+            let retry = doc.input.parent().unwrap().join("只重试失败项");
+            panel.folder = Some(retry.clone());
+            run(&mut panel, &doc);
+            assert!(!panel.word && !panel.csv && panel.errors.is_empty());
+            assert_eq!(panel.saved.len(), 2);
+            let files = fs::read_dir(retry)
+                .unwrap()
+                .map(|item| item.unwrap().path())
+                .collect::<Vec<_>>();
+            assert_eq!(files.len(), 1);
+            assert_eq!(files[0].extension(), busy.extension());
+            assert!(panel.saved[1].contains(&files[0].display().to_string()));
+            assert_eq!(fs::read(busy).unwrap(), b"existing");
+            assert_eq!(fs::read(saved).unwrap(), bytes);
+            assert_eq!(version(saved).unwrap(), stamp);
+            assert_eq!(fs::read(&doc.input).unwrap(), original);
+            assert_eq!(version(&doc.input).unwrap(), doc.version);
+        }
+    }
+
+    #[test]
+    fn export_retries_against_checked_snapshot_and_rejects_stale_sources() {
+        let mut doc = example();
+        let input = doc.input.clone();
+        let original = std::fs::read(&input).unwrap();
+        let mut panel = Panel::default();
+        panel.open();
+        panel.csv = true;
+        panel.folder = Some(input.clone());
+        run(&mut panel, &doc);
+        assert_eq!(panel.errors.len(), 2);
+        assert!(panel.saved.is_empty() && panel.word && panel.csv);
+        panel.folder = Some(input.parent().unwrap().to_path_buf());
+        run(&mut panel, &doc);
+        assert!(panel.errors.is_empty() && !panel.word && !panel.csv);
+        assert_eq!(panel.saved.len(), 2);
+        assert_eq!(
+            std::fs::read_dir(input.parent().unwrap()).unwrap().count(),
+            3
+        );
+        panel.open();
+        panel.csv = true;
+        panel.folder = Some(input.parent().unwrap().join("未写出"));
+        Arc::get_mut(&mut doc).unwrap().version.len += 1;
+        run(&mut panel, &doc);
+        assert_eq!(panel.errors.len(), 2);
+        assert!(panel.errors.iter().all(|e| e.contains("重新核查")));
+        assert!(!panel.folder.unwrap().exists());
+        assert_eq!(std::fs::read(input).unwrap(), original);
+    }
+
+    #[test]
+    fn changing_document_clears_filters_and_pending_actions() {
+        let mut app = ReferenceCheckerApp::default();
+        app.set_document_path("示例甲.docx".into());
+        app.desk.query = "旧稿".into();
+        app.form.reference_heading = "甲的标题".into();
+        app.form.reference_end_heading = "甲的结束标题".into();
+        app.desk.category = Some(RowCategory::Reference);
+        app.export.open();
+        app.set_document_path("示例乙.docx".into());
+        assert!(app.desk.query.is_empty() && app.desk.category.is_none());
+        assert!(app.form.reference_heading.is_empty() && app.form.reference_end_heading.is_empty());
+        assert!(!app.export.is_open() && !app.can_export());
+    }
+}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="face" x1=".25" y1="0" x2=".65" y2="1">
+      <stop stop-color="#fff"/><stop offset=".52" stop-color="#e9faff"/>
+      <stop offset=".74" stop-color="#fff"/><stop offset="1" stop-color="#c8e7ff"/>
+    </linearGradient>
+    <linearGradient id="bevel" x1="0" y1=".5" x2="1" y2=".5">
+      <stop stop-color="#4273ec"/><stop offset=".3" stop-color="#3575ec"/>
+      <stop offset=".56" stop-color="#b4f4ff"/><stop offset=".9" stop-color="#4582e8"/><stop offset="1" stop-color="#2859ca"/>
+    </linearGradient>
+    <path id="quote" d="M105 56Q112 55 114 62L117 73Q119 79 112 83C90 94 78 106 76 123H99Q111 123 111 135V171Q111 183 99 183H48Q37 183 37 171V144C37 100 59 72 105 56Z"/>
+    <g id="glyphs"><use href="#quote"/><use href="#quote" x="91"/></g>
+  </defs>
+  <use href="#glyphs" y="10" fill="#002273" stroke="#0d1fac" stroke-width="6" opacity=".13"/>
+  <use href="#glyphs" y="6" fill="url(#bevel)" stroke="url(#bevel)" stroke-width="2"/>
+  <use href="#glyphs" fill="url(#face)" stroke="white" stroke-width="2.5"/>
+</svg>

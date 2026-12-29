@@ -1,0 +1,15 @@
+# 常规操作从公共控件进入，以保留字号、玻璃材质和焦点反馈。
+disallowed-methods = [
+    { path = "egui::Ui::spinner", reason = "使用 widgets::progress_mark" },
+    { path = "egui::Ui::button", reason = "使用 widgets::button" },
+    { path = "egui::Ui::small_button", reason = "使用 widgets::button" },
+    { path = "egui::Ui::checkbox", reason = "使用 widgets::checkbox" },
+    { path = "egui::Ui::radio", reason = "使用 widgets::choice 或 widgets::segmented" },
+    { path = "egui::Ui::radio_value", reason = "使用 widgets::choice 或 widgets::segmented" },
+    { path = "egui::Ui::toggle_value", reason = "使用 widgets::choice 或 widgets::checkbox" },
+    { path = "egui::Ui::selectable_label", reason = "使用 widgets::choice 或 widgets::selectable_row" },
+    { path = "egui::Ui::selectable_value", reason = "使用 widgets::select_value" },
+    { path = "egui::Ui::text_edit_singleline", reason = "使用 widgets::text_input 或 widgets::search_input" },
+    { path = "egui::Ui::menu_button", reason = "使用 widgets::menu" },
+    { path = "egui::Response::context_menu", reason = "使用 widgets::context_menu，统一右键菜单的样式和弹出位置" },
+]

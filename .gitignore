@@ -1,0 +1,13 @@
+/target/
+/CitMateData/
+/samples-private/
+/.codex-attachments/
+/.workbuddy/
+/verification/
+/trash/
+*.csv
+*.docx
+*.exe
+.citmate-*.tmp
+.wrc-*.tmp
+.env

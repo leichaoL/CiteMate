@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+  <defs>
+    <linearGradient id="sky" x1=".03" y1="0" x2=".97" y2=".98">
+      <stop stop-color="#79c5ff"/><stop offset=".29" stop-color="#b8ebff"/><stop offset=".62" stop-color="#e7f3ff"/><stop offset="1" stop-color="#8aaaff"/>
+    </linearGradient>
+    <linearGradient id="crest" x1=".1" y1="0" x2=".4" y2="1">
+      <stop stop-color="#2874f6"/><stop offset=".3" stop-color="#48cefd"/><stop offset=".6" stop-color="#7fe6ff"/><stop offset=".87" stop-color="#e6f7ff"/><stop offset="1" stop-color="#fbfdff"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".18" y1=".88" x2=".97" y2=".22">
+      <stop stop-color="#2492f7"/><stop offset=".25" stop-color="#1c74e7"/><stop offset=".43" stop-color="#6ca1ff"/><stop offset=".66" stop-color="#8f97ff"/><stop offset=".85" stop-color="#b9c9ff"/><stop offset="1" stop-color="#efebff"/>
+    </linearGradient>
+    <linearGradient id="pool" x1=".26" y1=".12" x2=".87" y2=".86">
+      <stop stop-color="#b0faff"/><stop offset=".21" stop-color="#effbff"/><stop offset=".44" stop-color="#bfeaff"/><stop offset=".65" stop-color="#5eb9ff"/><stop offset=".86" stop-color="#3971f5"/><stop offset="1" stop-color="#5861e5"/>
+    </linearGradient>
+    <linearGradient id="surface" x1=".02" y1=".5" x2=".96" y2=".47">
+      <stop stop-color="#49c6ff"/><stop offset=".28" stop-color="#b4f4ff"/><stop offset=".48" stop-color="#e7fcff"/><stop offset=".73" stop-color="#e2dcff"/><stop offset="1" stop-color="#97befc"/>
+    </linearGradient>
+    <linearGradient id="deep" x1="0" y1=".58" x2=".98" y2=".37">
+      <stop stop-color="#1362db"/><stop offset=".18" stop-color="#30c9f7"/><stop offset=".41" stop-color="#49e1fa"/><stop offset=".65" stop-color="#2467fa"/><stop offset=".86" stop-color="#252bbf"/><stop offset="1" stop-color="#7368f0"/>
+    </linearGradient>
+    <linearGradient id="foam" x1=".1" y1=".1" x2=".8" y2=".82">
+      <stop stop-color="#e7ffff"/><stop offset=".34" stop-color="#97f6ff"/><stop offset=".47" stop-color="#68daff"/><stop offset=".73" stop-color="#5f9dfb"/><stop offset="1" stop-color="#e4d6ff"/>
+    </linearGradient>
+    <radialGradient id="haze" cx=".33" cy=".65" r=".8">
+      <stop stop-color="#ffffff" stop-opacity=".58"/><stop offset=".35" stop-color="#b6dfff" stop-opacity="0"/><stop offset="1" stop-color="#1924cd" stop-opacity=".48"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1200V900H0Z"/>
+  <path fill="url(#fold)" d="M-2 0H1202V508C847 643 654 164 -2 392Z"/>
+  <path fill="url(#surface)" d="M-2 0H876C982 109 904 377 1202 437V900H-2Z"/>
+  <path fill="url(#crest)" d="M-2 0H278C660 66 706 535 1202 190V900H-2Z"/>
+  <path fill="url(#fold)" d="M-2 96C317 -15 541 550 1202 196V900H-2Z" opacity=".3"/>
+  <path fill="url(#foam)" stroke="#e9ffff" stroke-width="1" d="M-2 70C292 114 380 412 769 369C975 346 1067 307 1202 149V904H-2Z"/>
+  <path fill="url(#deep)" d="M-2 85C226 117 365 377 679 382C955 386 1119 283 1202 167V904H-2Z"/>
+  <path fill="url(#fold)" d="M-2 109C281 185 331 420 716 402C897 395 1072 343 1202 189V904H-2Z"/>
+  <path fill="url(#surface)" d="M-2 277C245 106 429 689 938 377C1098 279 1156 176 1202 133V904H-2Z"/>
+  <path fill="url(#pool)" stroke="#fff" stroke-width="1.8" d="M-2 321C284 154 422 724 921 418C1088 316 1161 148 1202 119V904H-2Z"/>
+  <path fill="url(#deep)" d="M-2 583C157 831 496 919 823 627C930 531 1040 478 1202 487V903H-2Z"/>
+  <path fill="url(#fold)" d="M418 902C782 880 802 477 1202 526V903Z"/>
+  <path fill="url(#surface)" d="M-2 609C166 835 453 888 722 710C438 938 154 881 -2 722Z" opacity=".55"/>
+  <path fill="url(#foam)" stroke="#d5fbff" stroke-width="2" d="M-2 652C220 946 566 868 796 669C967 521 1102 495 1202 515V902H-2Z"/>
+  <path fill="url(#deep)" d="M-2 716C214 909 553 907 857 651C991 538 1097 535 1202 556V902H-2Z"/>
+  <path fill="url(#fold)" d="M487 902C794 821 888 619 1202 659V902Z"/>
+  <path fill="url(#foam)" d="M713 902C861 852 1040 665 1202 669V902Z"/>
+  <path fill="url(#haze)" d="M0 0H1200V900H0Z"/>
+</svg>

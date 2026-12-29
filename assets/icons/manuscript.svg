@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <linearGradient id="back" x2="0.3" y2="1">
+      <stop stop-color="#a2f4ff"/><stop offset=".42" stop-color="#68c7ff"/><stop offset="1" stop-color="#3268dc"/>
+    </linearGradient>
+    <linearGradient id="middle" x2=".8" y2=".9">
+      <stop stop-color="#559dff"/><stop offset=".72" stop-color="#254dbf"/><stop offset="1" stop-color="#849eff"/>
+    </linearGradient>
+    <linearGradient id="paper" x1=".22" x2=".74" y2="1">
+      <stop stop-color="#fff"/><stop offset=".54" stop-color="#f4faff"/><stop offset="1" stop-color="#c1d9ff"/>
+    </linearGradient>
+    <linearGradient id="ink" x2=".6" y2="1">
+      <stop stop-color="#39b2ff"/><stop offset=".56" stop-color="#2465ef"/><stop offset="1" stop-color="#1636a8"/>
+    </linearGradient>
+    <linearGradient id="grip" x1="0" y1="1" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="translate(162 156) scale(9)">
+      <stop stop-color="#184398"/><stop offset=".38" stop-color="#1368db"/><stop offset=".8" stop-color="#81d3ff"/><stop offset="1" stop-color="#d8f7ff"/>
+    </linearGradient>
+    <linearGradient id="rim" x1=".15" x2=".86" y2="1">
+      <stop stop-color="#fff"/><stop offset=".24" stop-color="#bceeff"/><stop offset=".46" stop-color="#5c9df8"/>
+      <stop offset=".78" stop-color="#2960cc"/><stop offset="1" stop-color="#a6edff"/>
+    </linearGradient>
+    <radialGradient id="lens" cx=".36" cy=".2" r=".9">
+      <stop stop-color="#68dbff"/><stop offset=".36" stop-color="#278bff"/><stop offset=".77" stop-color="#1a58e2"/><stop offset=".94" stop-color="#3f97ff"/><stop offset="1" stop-color="#76cdff"/>
+    </radialGradient>
+    <linearGradient id="reflection" x2=".3" y2="1">
+      <stop stop-color="#fff" stop-opacity=".82"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g stroke-width="1.4">
+    <rect x="42" y="25" width="121" height="151" rx="14" transform="rotate(11 100 100)" fill="url(#back)" stroke="#c9f8ff"/>
+    <rect x="31" y="25" width="120" height="150" rx="14" transform="rotate(-11 91 100)" fill="url(#middle)" stroke="#a6dfff"/>
+    <rect x="35" y="22" width="121" height="152" rx="14" fill="#102e79" opacity=".21"/>
+    <rect x="35" y="19" width="121" height="151" rx="14" fill="#bedaff" stroke="#7ba7ef"/>
+    <rect x="35" y="16" width="121" height="151" rx="14" fill="url(#paper)" stroke="white"/>
+  </g>
+  <path d="M114 17h22v43l-11-7-11 7z" fill="#3456bd" opacity=".12"/>
+  <path d="M114 15h22v41l-11-7-11 7z" fill="url(#ink)"/>
+  <path fill="url(#ink)" d="M53 57q0-15 14-20l2 5q-8 4-8 9h8v15H53zm21 0q0-15 14-20l2 5q-8 4-8 9h8v15H74z"/>
+  <g stroke-linecap="round" stroke-width="4.6">
+    <path stroke="#b1cbef" d="M55 83h79M55 96h35M55 109h66M55 122h51M55 145h32"/>
+    <path stroke="#7eb7ff" d="M99 96h27"/>
+  </g>
+  <circle cx="131" cy="129" r="39" fill="#405ec0" opacity=".17"/>
+  <g stroke-linecap="round">
+    <path stroke="#073b91" stroke-width="16" d="m155 148 27 27"/>
+    <path stroke="url(#grip)" stroke-width="13" d="m155 147 27 27"/>
+    <path stroke="#dffaff" stroke-width="2" d="m161 149 23 23"/>
+  </g>
+  <circle cx="134" cy="122" r="40" fill="url(#rim)" stroke="#e6fbff" stroke-width="1.1"/>
+  <circle cx="134" cy="122" r="34" fill="url(#lens)" stroke="#fff" stroke-opacity=".7" stroke-width="1.8"/>
+  <path d="M104 117a31 31 0 0 1 55-13q-33-7-55 13" fill="url(#reflection)"/>
+  <path d="m118 123 11 11 21-24" fill="none" stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
