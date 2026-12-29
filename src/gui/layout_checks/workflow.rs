@@ -28,6 +28,27 @@ impl Window {
         assert!(self.app.session.screen == AppScreen::Results && !self.app.checking());
         self.app.session.result.as_ref().unwrap().document.clone()
     }
+
+    fn urls_for_click(&mut self, pos: egui::Pos2) -> Vec<String> {
+        let mut urls = Vec::new();
+        for pressed in [true, false] {
+            self.frame(vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                },
+            ]);
+            for command in &self.output.platform_output.commands {
+                if let egui::OutputCommand::OpenUrl(link) = command {
+                    urls.push(link.url.clone());
+                }
+            }
+        }
+        urls
+    }
 }
 
 #[test]
@@ -48,27 +69,35 @@ fn about_displays_offline_licenses_from_both_menus() {
             assert!(!w.app.show_help);
             w.label(concat!("CitMate   ·   v", env!("CARGO_PKG_VERSION")));
             assert!(!w.shows("搜索组件") && !w.shows("citeproc-js"));
-            w.click("查看许可");
+            w.click("许可与致谢");
             w.frame(vec![]);
-            w.label("许可与署名");
+            w.label("许可与致谢");
             w.label("MITNC-1.0");
             w.click("Ubuntu Light");
             w.scroll_text("UBUNTU FONT LICENCE");
             w.click("citeproc-js");
+            w.scroll_text("© 2009–2019 Frank Bennett");
+            let site = w.label("CSL 官网");
+            assert_eq!(
+                w.urls_for_click(site.center()),
+                ["https://citationstyles.org/"]
+            );
             let (text, clip) = w.scroll_text("Common Public Attribution License");
             assert!(text.height() > clip.height());
             w.wheel_at(clip.center(), egui::vec2(0., -260.));
             assert!(w.scroll_text("Common Public Attribution License").0.top() < text.top());
+            w.click("CSL 样式与语言");
+            assert!(!w.shows("CSL 官网"));
             w.click("返回关于");
             w.frame(vec![]);
-            w.label("查看许可");
+            w.label("许可与致谢");
             assert!(!w.shows("搜索组件") && w.app.page_blocked());
             w.key(Modifiers::NONE, Key::Escape);
             w.frame(vec![]);
             assert!(!w.app.page_blocked() && w.app.session.screen == screen);
             w.click("更多");
             w.click("关于引文助手");
-            w.click("查看许可");
+            w.click("许可与致谢");
             w.frame(vec![]);
             w.click("搜索组件");
             w.frame(vec![Event::Text("quickjs".into())]);
@@ -86,7 +115,7 @@ fn about_displays_offline_licenses_from_both_menus() {
 }
 
 #[test]
-fn citeproc_attribution_is_visible_on_startup_and_only_opens_on_click() {
+fn citeproc_attribution_is_read_only_and_expires_after_startup() {
     const CREDIT: &str = "(c) Frank Bennett   ·   citeproc-js implements the Citation Style Language   ·   https://citationstyles.org/";
     let source = clean_manuscript();
     for mode in [Theme::Light, Theme::Dark] {
@@ -106,28 +135,14 @@ fn citeproc_attribution_is_visible_on_startup_and_only_opens_on_click() {
                 .commands
                 .iter()
                 .any(|c| matches!(c, egui::OutputCommand::OpenUrl(_))));
-            for pressed in [true, false] {
-                w.frame(vec![
-                    Event::PointerMoved(credit.center()),
-                    Event::PointerButton {
-                        pos: credit.center(),
-                        button: egui::PointerButton::Primary,
-                        pressed,
-                        modifiers: Modifiers::NONE,
-                    },
-                ]);
-            }
-            let urls: Vec<_> = w
-                .output
-                .platform_output
-                .commands
-                .iter()
-                .filter_map(|cmd| match cmd {
-                    egui::OutputCommand::OpenUrl(link) => Some(link.url.as_str()),
-                    _ => None,
-                })
-                .collect();
-            assert_eq!(urls, ["https://citationstyles.org/"]);
+            w.frame(vec![Event::PointerMoved(credit.center())]);
+            assert_ne!(
+                w.output.platform_output.cursor_icon,
+                egui::CursorIcon::PointingHand
+            );
+            assert!(w.urls_for_click(credit.center()).is_empty());
+            assert_eq!(w.label("选择文稿"), choose);
+            assert!(!w.app.page_blocked() && w.app.session.screen == AppScreen::Setup);
             w.drop_manuscript(&source);
             assert!(w.label(CREDIT).top() > w.label("开始核查").bottom());
             let (_tx, rx) = std::sync::mpsc::channel();

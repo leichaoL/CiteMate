@@ -27,11 +27,8 @@ fn startup_notice(ui: &mut egui::Ui, deadline: &mut Option<f64>, results: bool) 
             .max_rect(line)
             .layout(egui::Layout::top_down(egui::Align::Center)),
     );
-    const URL: &str = "https://citationstyles.org/";
-    let credit = format!(
-        "(c) Frank Bennett   ·   citeproc-js implements the Citation Style Language   ·   {URL}"
-    );
-    footer.hyperlink_to(egui::RichText::new(credit).size(14.), URL);
+    let credit = "(c) Frank Bennett   ·   citeproc-js implements the Citation Style Language   ·   https://citationstyles.org/";
+    footer.add(egui::Label::new(egui::RichText::new(credit).size(14.)).selectable(false));
 }
 
 impl ReferenceCheckerApp {

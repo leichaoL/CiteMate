@@ -34,7 +34,7 @@ impl About {
             ui.label("核查 Word 正文引文与文末参考文献的对应关系。");
             ui.label("© 2026 CitMate contributors   ·   MITNC-1.0");
             ui.add_space(6.);
-            if ui.add(widgets::button("查看许可")).clicked() {
+            if ui.add(widgets::button("许可与致谢")).clicked() {
                 self.licenses = Some(LicenseView::new());
             }
             close
@@ -55,6 +55,7 @@ impl LicenseView {
             ("MITNC-1.0", include_str!("../../LICENSE")),
             ("citeproc-js", concat!(
                 "citeproc-js 2.4.63 · © 2009–2019 Frank Bennett\n",
+                "引文助手使用 citeproc-js，按所选期刊的样式生成文末参考文献的格式建议。\n\n",
                 "CitMate 选用 CPAL 1.0。未经修改的源码及原始许可位于项目源码包的 assets/csl/processor.zip 中。\n",
                 "https://registry.npmjs.org/citeproc/-/citeproc-2.4.63.tgz\n\n",
                 include_str!("../../assets/csl/LICENSE-citeproc-js.txt")
@@ -143,7 +144,7 @@ impl LicenseView {
             ui.set_width(780.);
             let close = ui
                 .horizontal(|ui| {
-                    widgets::dialog_title(ui, "许可与署名");
+                    widgets::dialog_title(ui, "许可与致谢");
                     widgets::dialog_actions(ui, |ui| {
                         let close = ui.add(widgets::button("关闭")).clicked();
                         back = ui.add(widgets::button("返回关于")).clicked();
@@ -164,7 +165,12 @@ impl LicenseView {
                         return;
                     };
                     let (name, text) = self.entries[index];
-                    ui.strong(name);
+                    ui.horizontal(|ui| {
+                        ui.strong(name);
+                        if name == "citeproc-js" {
+                            ui.hyperlink_to("CSL 官网", "https://citationstyles.org/");
+                        }
+                    });
                     egui::ScrollArea::vertical()
                         .id_salt(("license_text", name))
                         .max_height(height)
