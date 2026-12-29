@@ -92,12 +92,16 @@ def processor():
         raise ValueError(PROCESSOR)
     if hashlib.sha256(locales.read_bytes()).hexdigest() != "51642d0f4deb1d0e5fad1f04ac7cbb91897390900ea94f7ce290ae3a9ec2bb0c":
         raise ValueError(LOCALES)
+    # 该版本的附录 B 含界面署名要求，通用 CPAL 模板没有填写这一项。
+    cpal = (DEST / "LICENSE-citeproc-js.txt").read_bytes()
+    if hashlib.sha256(cpal).hexdigest() != "a953615139d8c767eb5e95f14215bf5c356ea23397a15137f6e119babf3fe69b":
+        raise ValueError("citeproc-js 2.4.63 的 CPAL 许可与上游版本不一致")
     with ZipFile(DEST / "processor.zip", "w") as out:
         with tarfile.open(pkg) as src:
             for name in ("citeproc_commonjs.js", "LICENSE", "package.json"):
                 write(out, name, src.extractfile("package/" + name).read())
-        for license_name in ("CPAL-1.0.txt", "AGPL-3.0-only.txt"):
-            write(out, license_name, (CACHE / license_name).read_bytes())
+        write(out, "CPAL-1.0.txt", cpal)
+        write(out, "AGPL-3.0-only.txt", (CACHE / "AGPL-3.0-only.txt").read_bytes())
         with ZipFile(locales) as src:
             for path in sorted(src.namelist()):
                 name = path.split("/", 1)[1]

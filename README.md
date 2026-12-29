@@ -47,7 +47,7 @@ cargo fmt --all -- --check
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
-调试版位于 `target\debug\citmate.exe`。默认测试使用随源码提供的例子和运行时生成的文稿。锁定依赖已缓存时，可在构建和测试命令中加 `--offline`。
+调试版位于 `target\debug\citmate.exe`。默认测试使用随源码提供的例子和运行时生成的文稿。部分标记为 `ignored` 的测试需要额外的实机环境、样稿或外部脚本。锁定依赖已缓存时，可在构建和测试命令中加 `--offline`。
 
 ```powershell
 .\scripts\build-release.ps1
@@ -60,4 +60,6 @@ cargo clippy --locked --all-targets -- -D warnings
 
 ## 许可与署名
 
-项目自身的许可证仍待确认。随附资源和依赖的来源、声明及待核事项见[第三方说明](THIRD_PARTY.md)。
+CitMate 的原创代码、文档和应用图标采用 [MIT + NO CLAUDE 1.0（MITNC-1.0）](LICENSE)。这是一份源码可用许可。第 2 条排除 Anthropic 等特定对象，保留独立用户为自身目的选择工具的权利。复制和再分发时请保留版权声明、许可声明和排除条款。
+
+引文助手使用 [Citation Style Language（CSL）项目](https://citationstyles.org/) 的样式和语言文件，并通过 citeproc-js 排版。第三方资源与依赖各自沿用原许可，适用范围、署名与源码位置见[第三方说明](THIRD_PARTY.md)。

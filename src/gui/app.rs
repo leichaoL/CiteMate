@@ -7,6 +7,24 @@ use super::*;
 use std::sync::mpsc::TryRecvError;
 use std::time::{Duration, Instant};
 
+// citeproc-js 的 CPAL 附录 B 要求图形界面启动时展示署名。
+fn citeproc_credit(ui: &mut egui::Ui) {
+    let bounds = ui.available_rect_before_wrap();
+    let line = bounds.with_min_y(bounds.bottom() - 28.);
+    ui.set_max_height(bounds.height() - line.height());
+    let mut footer = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt("citeproc-credit")
+            .max_rect(line)
+            .layout(egui::Layout::top_down(egui::Align::Center)),
+    );
+    const URL: &str = "https://citationstyles.org/";
+    let credit = format!(
+        "(c) Frank Bennett   ·   citeproc-js implements the Citation Style Language   ·   {URL}"
+    );
+    footer.hyperlink_to(egui::RichText::new(credit).size(14.), URL);
+}
+
 impl ReferenceCheckerApp {
     pub(super) fn paint_backdrop(&self, root: &mut egui::Ui) {
         let picture = self.display.background_image;
@@ -60,6 +78,10 @@ impl ReferenceCheckerApp {
         }
         if self.page_blocked() {
             ui.disable();
+        }
+        // 自动核查会直接切换到结果页，继续显示署名。
+        if self.session.screen == AppScreen::Setup || self.auto_started {
+            citeproc_credit(ui);
         }
         match self.session.screen {
             AppScreen::Setup => {

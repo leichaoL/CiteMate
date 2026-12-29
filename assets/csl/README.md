@@ -10,7 +10,7 @@
 
 `styles.zip` 收录上述两库中可核查的 2,595 份独立样式原文。按来源、引文格式与宏序列排序，以 1 MiB 为未压缩上限分块，分别用 Zstandard 19 级压缩。`styles.json` 存放样式键到块号、偏移与长度的映射。排版时只解压目标所在块。打包后逐一核对原文及语言映射。选用从属期刊时，根据目录定位父样式，并从 `languages.json` 读取从属样式指定的语言。缺少文末布局时，界面提示人工复核。
 
-`processor.zip` 含 [citeproc-js](https://github.com/zotero/citeproc-js) 2.4.63（© 2009–2019 Frank Bennett）的原始 `citeproc_commonjs.js`、包信息、LICENSE 和 CPAL 1.0、AGPL 3.0 两份许可文本，许可选择见包内 LICENSE。另含 [CSL 社区的 63 份语言文件](https://github.com/citation-style-language/locales/tree/3d449eb4123edceeb380795f1e6137e6026801da)，沿用 CC BY-SA 3.0。应用在本机通过 QuickJS 加载这些资源，用户无需安装排版工具。
+`processor.zip` 含 [citeproc-js](https://github.com/Juris-M/citeproc-js/tree/73bc1b44bc7d54d0bfec4e070fd27f5efe024ff9) 2.4.63（© 2009–2019 Frank Bennett）的原始 `citeproc_commonjs.js`、包信息、LICENSE 和 CPAL 1.0、AGPL 3.0 两份许可文本。CitMate 选用 [CPAL 1.0](LICENSE-citeproc-js.txt)，图形界面启动时显示附录 B 指定的署名。另含 [Citation Style Language 项目](https://citationstyles.org/)的 [63 份语言文件](https://github.com/citation-style-language/locales/tree/3d449eb4123edceeb380795f1e6137e6026801da)，沿用 CC BY-SA 3.0。应用在本机通过 QuickJS 加载这些资源，用户无需安装排版工具。
 
 ## 开发时更新
 
@@ -20,7 +20,9 @@
 
 - [citeproc-2.4.63.tgz](https://registry.npmjs.org/citeproc/-/citeproc-2.4.63.tgz)
 - [locales-3d449eb4123edceeb380795f1e6137e6026801da.zip](https://codeload.github.com/citation-style-language/locales/zip/3d449eb4123edceeb380795f1e6137e6026801da)
-- [CPAL-1.0.txt](https://raw.githubusercontent.com/spdx/license-list-data/main/text/CPAL-1.0.txt) 和 [AGPL-3.0-only.txt](https://raw.githubusercontent.com/spdx/license-list-data/main/text/AGPL-3.0-only.txt)
+- [AGPL-3.0-only.txt](https://raw.githubusercontent.com/spdx/license-list-data/main/text/AGPL-3.0-only.txt)
+
+打包脚本直接读取仓库中的 `LICENSE-citeproc-js.txt` 并校验 SHA-256。更新排版器时，请按 npm 发布记录中的 `gitHead` 取得[对应提交的 CPAL](https://github.com/Juris-M/citeproc-js/blob/73bc1b44bc7d54d0bfec4e070fd27f5efe024ff9/CPAL)，核对附录中的署名内容并同步更新校验值。
 
 使用 PowerShell 7 验证固定版本的目录和原始样式。首次同步运行 `./scripts/sync-csl.ps1`，后续可复用缓存。
 

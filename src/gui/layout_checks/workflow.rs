@@ -31,6 +31,64 @@ impl Window {
 }
 
 #[test]
+fn citeproc_attribution_is_visible_on_startup_and_only_opens_on_click() {
+    const CREDIT: &str = "(c) Frank Bennett   ·   citeproc-js implements the Citation Style Language   ·   https://citationstyles.org/";
+    let source = clean_manuscript();
+    for mode in [Theme::Light, Theme::Dark] {
+        for (width, height) in [(920., 700.), (1080., 840.)] {
+            let mut w = Window::setup(egui::vec2(width, height), mode, 18);
+            w.frame(vec![]);
+            let credit = w.label(CREDIT);
+            assert!(credit.top() > w.label("选择文稿").bottom());
+            assert!(!w
+                .output
+                .platform_output
+                .commands
+                .iter()
+                .any(|c| matches!(c, egui::OutputCommand::OpenUrl(_))));
+            for pressed in [true, false] {
+                w.frame(vec![
+                    Event::PointerMoved(credit.center()),
+                    Event::PointerButton {
+                        pos: credit.center(),
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::NONE,
+                    },
+                ]);
+            }
+            let urls: Vec<_> = w
+                .output
+                .platform_output
+                .commands
+                .iter()
+                .filter_map(|cmd| match cmd {
+                    egui::OutputCommand::OpenUrl(link) => Some(link.url.as_str()),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(urls, ["https://citationstyles.org/"]);
+            w.drop_manuscript(&source);
+            assert!(w.label(CREDIT).top() > w.label("开始核查").bottom());
+            let (_tx, rx) = std::sync::mpsc::channel();
+            w.app.session.receiver = Some(rx);
+            w.frame(vec![]);
+            assert!(w.label(CREDIT).top() > w.label("核查中…").bottom());
+        }
+    }
+    let mut w = Window::results(
+        &replacement_fixture(),
+        egui::vec2(920., 700.),
+        Theme::Light,
+        16,
+    );
+    assert!(!w.shows(CREDIT));
+    w.app.auto_started = true;
+    w.frame(vec![]);
+    w.label(CREDIT);
+}
+
+#[test]
 fn choose_the_manuscript_first_and_keep_journal_settings_optional() {
     let source = clean_manuscript();
     let before = crate::job::version(&source).unwrap();

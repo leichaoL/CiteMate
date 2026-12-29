@@ -2,6 +2,7 @@
 name = "citmate"
 version = "0.22.4"
 edition = "2021"
+license-file = "LICENSE"
 description = "CitMate（引文助手）核查 Word 正文引文与参考文献列表是否双向对应"
 
 [dependencies]

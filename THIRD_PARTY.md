@@ -1,7 +1,21 @@
 # 第三方资源与依赖
 
-本记录列出本次 Windows x64 构建实际解析到的依赖和内置资源，便于核对来源。项目本身的许可证和各组件的分发条件需在对外提供前确认。
+以下第三方作品保留各自的许可。[CitMate 的 MITNC-1.0](LICENSE) 仅适用于项目原创部分。
 
-- [Windows 构建依赖](DEPENDENCIES.tsv)按包名、版本、清单许可字段和 Cargo.lock 校验值列出。仓库没有捆绑这些 Rust 包的源代码。依赖中还包括 QuickJS、压缩库和默认字体等资源，具体声明应结合各包内文件核对。完整锁定关系见 [Cargo.lock](Cargo.lock)。
-- [样式和语言文件来源](assets/csl/README.md)记录固定版本与作者信息。保留样式头、目录元数据和 [CC BY-SA 3.0 文本](assets/csl/LICENSE-CC-BY-SA-3.0.txt)。样式库中的署名、联系邮箱、示例和链接属于相应上游资料。
-- [排版资源](assets/csl/processor.zip)内有 citeproc-js 2.4.63，© 2009–2019 Frank Bennett。保留原始包信息、LICENSE、CPAL-1.0.txt、AGPL-3.0-only.txt 和 63 个 CSL 语言文件。原始 package.json 的许可字段为 CPAL-1.0 OR AGPL-1.0，LICENSE 和脚本头列出的 AGPL 版本为第 3 版或更高版本。保留原文，分发时的选择和适用条件待核对。
+## CSL 样式和语言文件
+
+引文助手使用 [Citation Style Language（CSL）项目](https://citationstyles.org/) 和 Zotero 中文社区的资源。样式、语言文件、改编的目录数据和期刊样例按 [CC BY-SA 3.0](assets/csl/LICENSE-CC-BY-SA-3.0.txt) 分发。[资源说明](assets/csl/README.md)列出来源、版本和改编内容。各样式的作者和来源保留在样式文件及目录中，可用 `--list-csl` 查看。
+
+## citeproc-js 2.4.63
+
+© 2009–2019 Frank Bennett · citeproc-js implements the Citation Style Language · [https://citationstyles.org/](https://citationstyles.org/)
+
+CitMate 选用 [CPAL 1.0](assets/csl/LICENSE-citeproc-js.txt) 分发该组件。解压 [processor.zip](assets/csl/processor.zip) 即可取得未经修改的 `citeproc_commonjs.js` 源码、`LICENSE` 和 `package.json`。保留[上游发行包](https://registry.npmjs.org/citeproc/-/citeproc-2.4.63.tgz)中的双许可声明。
+
+图形界面启动时的署名要求见[该版本上游 CPAL 第 14 条和附录 B](https://github.com/Juris-M/citeproc-js/blob/73bc1b44bc7d54d0bfec4e070fd27f5efe024ff9/CPAL#L151-L195)。分发程序时请随附许可、署名和上述源码获取方式。
+
+## Rust 依赖与程序分发
+
+[Cargo.lock](Cargo.lock) 锁定依赖版本。[Windows x64 依赖清单](DEPENDENCIES.tsv)记录 Cargo 为此平台解析的包名、版本、许可字段和校验值，包含构建和测试相关依赖。
+
+分发 EXE 时还需按实际随附的组件提供版权声明和许可全文，包括 QuickJS、压缩库以及界面框架内嵌的字体。依赖清单只用于核对版本和来源。
