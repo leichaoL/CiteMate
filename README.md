@@ -2,7 +2,7 @@
 
 引文助手是一款 Windows 桌面工具。拖入 Word 文稿后，作者可以逐处检查正文引文对应哪条参考文献，也可以从文末反查每条文献在哪里被引用。
 
-**版本 0.22.4**　[使用手册](docs/guide.md) · [命令行](docs/guide.md#命令行用法) · [开发](#开发) · [许可与署名](#许可与署名)
+**版本 0.22.4**　[使用手册](docs/guide.md) · [命令行](docs/guide.md#命令行用法) · [版本日志](CHANGELOG.md) · [开发](#开发) · [许可与署名](#许可与署名)
 
 ## 第一次核查
 
@@ -38,16 +38,19 @@
 
 ## 开发
 
-在 Windows x64 上安装 Rust 的 MSVC 工具链、Visual Studio 2022 Build Tools 的 C++ 桌面开发组件和 Windows SDK。在开发者 PowerShell 7.3 或更高版本中进入项目根目录。
+在 Windows x64 上安装 [rustup](https://rustup.rs/)、Visual Studio 2022 Build Tools 的「使用 C++ 的桌面开发」组件和 Windows SDK。在已加载 x64 开发者环境的 PowerShell 7.3 或更高版本中进入项目根目录。以下命令使用与 CI 相同的 Rust 版本，首次构建需联网下载公开依赖。
 
 ```powershell
+$env:RUSTUP_TOOLCHAIN = '1.97.1-x86_64-pc-windows-msvc'
+rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component rustfmt,clippy --no-self-update
+cargo fmt --all -- --check
 cargo build --locked
 cargo test --locked
-cargo fmt --all -- --check
+cargo test --locked --test fixture accuracy::holdout -- --ignored --exact
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
-调试版位于 `target\debug\citemate.exe`。默认测试使用随源码提供的例子和运行时生成的文稿。部分标记为 `ignored` 的测试需要额外的实机环境、样稿或外部脚本。锁定依赖已缓存时，可在构建和测试命令中加 `--offline`。
+调试版位于 `target\debug\citemate.exe`。公开测试使用随源码提供的例子和运行时生成的文稿。完整界面布局测试使用 Windows 简体中文字体。部分标记为 `ignored` 的测试需要额外的实机环境、样稿或外部脚本。依赖缓存完成后，可在构建和测试命令中加 `--offline`。锁文件和指定工具链用于复现功能与测试结果，SDK、构建时间和签名差异可能改变文件哈希。
 
 ```powershell
 .\scripts\build-release.ps1
@@ -57,6 +60,17 @@ cargo clippy --locked --all-targets -- -D warnings
 [发布构建](scripts/build-release.ps1)生成 `target\release\citemate.exe` 并检查本机路径。[发布脚本](scripts/publish-release.ps1)带 `-VerifyOnly` 时只检查暂存副本。去掉该选项后会备份已有的根目录程序，并将新程序复制为 `引文助手.exe`。
 
 样式和排版资源随源码提供。更新资源时参阅[复建说明](assets/csl/README.md)和[样式更新](docs/csl-publishing.md)。安装 Pandoc 后可用 `.\scripts\verify-csl.ps1 -CheckStyle` 和 `python scripts/verify-journals.py` 验证根目录的中文名程序。
+
+## GitHub 自动构建与发布
+
+[Windows 工作流](.github/workflows/windows.yml)在推送到 `main`、向其提交拉取请求或手动运行时执行只读构建、测试和打包检查。缺少微软雅黑的运行器执行核查引擎、命令行和集成测试。普通构建不上传附件。
+
+1. 在公开仓库或推送源码之前，先解决下文的 citeproc-js 署名要求，并检查提交历史、作者邮箱和暂存内容。使用 Git 和 Python 3.11 以上版本运行 `python scripts/release.py` 检查暂存快照。自动检查只覆盖常见风险，仍须人工检查文稿片段、图片和新增资源。分享源码只导出已审核的 Git 提交。
+2. 同步更新 `Cargo.toml`、`Cargo.lock`、本页版本号和[版本日志](CHANGELOG.md)。日志首项用 `## 0.22.4` 这样的版本标题。当前版本正文会成为 GitHub Release 说明。
+3. 仅在满足署名要求或取得明确替代授权后，维护者才可在仓库的 Actions 变量中把 `CITEPROC_APPROVED_TAG` 设为本次精确标签，例如 `v0.22.4`。该变量记录核准结果，本身不授予许可。建议限制 `main` 和 `v*` 标签的写入权限。
+4. 推送指向已合入 `main` 的版本标签。工作流复核版本、核准状态、源码及构建结果，然后在独立的发布任务中创建 Release。未核准的标签在上传附件前停止。下载便携 ZIP 后，可用 `Get-FileHash -Algorithm SHA256 .\CiteMate-0.22.4-windows-x64.zip` 与附件 `SHA256SUMS` 对照。
+
+本机打包请使用干净的 Git 检出目录，完成上述发布构建和校验后立即运行 `python scripts/release.py --pack`。输出到新建的 `target/distribution/`，再次打包前先移走上次输出。ZIP 仅包含 `引文助手.exe` 和 `LICENSE`。源码压缩包可以独立构建和测试，检查暂存内容及打包需要 Git 工作树。保留随源码提供的上游许可、署名和排版引擎原文。
 
 ## 许可与署名
 
