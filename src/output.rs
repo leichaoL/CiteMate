@@ -3,7 +3,6 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, ensure, Context, Result};
-use chrono::Local;
 use sha2::{Digest, Sha256};
 
 #[cfg(test)]
@@ -29,7 +28,12 @@ pub(crate) const HIGHLIGHT: Output = Output {
 
 impl Output {
     pub fn default_path(&self, input: &Path) -> PathBuf {
-        let timestamp = Local::now().format("%Y%m%d_%H%M%S");
+        let timestamp = time::OffsetDateTime::now_local()
+            .expect("无法获取本地时间")
+            .format(time::macros::format_description!(
+                "[year][month][day]_[hour][minute][second]"
+            ))
+            .expect("输出文件名时间格式有效");
         let stem = input.file_stem().and_then(|v| v.to_str()).unwrap_or("文稿");
         input.with_file_name(format!(
             "{stem}.{}-{timestamp}.{}",

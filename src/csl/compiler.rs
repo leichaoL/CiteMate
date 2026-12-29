@@ -56,11 +56,13 @@ impl<'a> Builder<'a> {
         let mut zip = ZipArchive::new(input).context("无法读取上游样式库 ZIP")?;
         ensure!(zip.len() <= 40_000, "存档条目过多");
         let folder = format!("styles-{rev}/");
-        let mut paths: Vec<_> = zip
-            .file_names()
-            .filter(|p| p.ends_with(".csl"))
-            .map(str::to_owned)
-            .collect();
+        let mut paths = Vec::new();
+        for name in zip.file_names() {
+            let name = name.context("无法读取样式库 ZIP 中的文件名")?;
+            if name.ends_with(".csl") {
+                paths.push(name.into_owned());
+            }
+        }
         paths.sort();
         let before = self.keys.len();
         let mut total = 0;

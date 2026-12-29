@@ -414,8 +414,9 @@ pub fn replace_docx(
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     for index in 0..archive.len() {
         let entry = archive.by_index(index)?;
-        if let Some(xml) = modified.get(entry.name()) {
-            writer.start_file(entry.name(), entry.options())?;
+        let name = entry.name()?;
+        if let Some(xml) = modified.get(name.as_ref()) {
+            writer.start_file(name, entry.options())?;
             writer.write_all(xml.as_bytes())?;
         } else {
             writer.raw_copy_file(entry)?;

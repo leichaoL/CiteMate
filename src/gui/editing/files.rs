@@ -194,7 +194,11 @@ pub(super) fn save(
     let temp = staged.path().to_owned();
     let commit = || -> Result<Option<PathBuf>> {
         let saved = if backup {
-            let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S-%f");
+            let stamp = time::OffsetDateTime::now_local()
+                .context("无法获取备份文件的本地时间")?
+                .format(time::macros::format_description!(
+                    "[year][month][day]-[hour][minute][second]-[subsecond digits:9]"
+                ))?;
             let name = target.with_extension(format!("修改前备份-{stamp}.docx"));
             let file = write_new(&name, |file| file.write_all(before))?;
             Some((name, file))

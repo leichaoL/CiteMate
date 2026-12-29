@@ -669,6 +669,11 @@ fn replacement_sequence(
     let last = undo_after_target_switch(&sample, &target, first.undo.unwrap());
     let undo = restore(&checked(&sample), &last).unwrap();
     let preserved = undo.report.backup.unwrap();
+    assert!(
+        regex::Regex::new(r"\.修改前备份-[0-9]{8}-[0-9]{6}-[0-9]{9}\.docx$")
+            .unwrap()
+            .is_match(preserved.file_name().unwrap().to_str().unwrap())
+    );
     assert_eq!(fs::read(&preserved).unwrap(), last.after);
     assert_eq!(fs::read(&sample).unwrap(), before);
     let fresh = checked(&sample);

@@ -904,7 +904,7 @@ fn rewrite_zip(
         let entry = archive
             .by_index(index)
             .with_context(|| format!("无法读取 DOCX 部件索引 {index}"))?;
-        let name = entry.name().to_owned();
+        let name = entry.name()?.into_owned();
         let Some((_, replacement)) = replacements.iter().find(|(part, _)| *part == name) else {
             writer
                 .raw_copy_file(entry)

@@ -342,7 +342,12 @@ fn inspect_liquid_glass() {
     use glass::BackgroundPalette::{Apricot, Jade, Silver};
     let folder = PathBuf::from("verification").join(format!(
         "glass-frames-{}",
-        chrono::Local::now().format("%Y%m%d-%H%M%S-%3f")
+        time::OffsetDateTime::now_local()
+            .unwrap()
+            .format(time::macros::format_description!(
+                "[year][month][day]-[hour][minute][second]-[subsecond digits:3]"
+            ))
+            .unwrap()
     ));
     std::fs::create_dir(&folder).unwrap();
     let config = backdrop::renderer();

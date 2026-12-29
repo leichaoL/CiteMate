@@ -52,19 +52,16 @@ def collect():
     ]
     # 部分包把署名写进了各自的许可文件，需要保留原文。
     specific = {
-        "chrono": "LICENSE.txt",
         "libm": "LICENSE.txt",
         "moxcms": "LICENSE.md",
         "pxfm": "LICENSE.md",
         "simd-adler32": "LICENSE.md",
         "tinyvec": "LICENSE-ZLIB.md",
-        "zopfli": "COPYING",
     }
     extra = {
         "dpi": "LICENSE-LIBM-MIT",
         "epaint_default_fonts": "fonts/OFL.txt",
         "regex-syntax": "src/unicode_tables/LICENSE-UNICODE",
-        "rustybuzz": "scripts/ms-use/COPYING",
         "tracing-core": "src/spin/LICENSE",
         "unicode-ident": "LICENSE-UNICODE",
         "zstd-sys": "LICENSE.BSD-3-Clause",
@@ -96,8 +93,6 @@ def collect():
                 text += "\n\n" + read(root / filename)
         if name in extra:
             text += "\n\n" + read(root / extra[name])
-        if name == "color_quant":
-            text += "\n\n" + read(root / "src/lib.rs").split("*/", 1)[0].removeprefix("/*").strip()
         groups[text].append(f"{name} {version}")
     return {"embedded": embedded, "crates": [(names, text) for text, names in groups.items()]}
 

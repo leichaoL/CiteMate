@@ -177,6 +177,7 @@ impl Processor {
             let mut file = zip.by_index(index).unwrap();
             if let Some(tag) = file
                 .name()
+                .expect("内置 CSL 文件名有效")
                 .strip_prefix("locales-")
                 .and_then(|s| s.strip_suffix(".xml"))
             {

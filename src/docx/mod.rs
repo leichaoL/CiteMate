@@ -26,11 +26,11 @@ pub(crate) fn read_archive_text(
     archive: &mut ZipArchive<impl Read + Seek>,
     name: &str,
 ) -> Result<Option<String>> {
-    if !archive.file_names().any(|candidate| candidate == name) {
+    let Some(index) = archive.index_for_name(name) else {
         return Ok(None);
-    }
+    };
     let mut file = archive
-        .by_name(name)
+        .by_index(index)
         .with_context(|| format!("无法读取 DOCX 部件 {name}"))?;
     let mut text = String::new();
     file.read_to_string(&mut text)

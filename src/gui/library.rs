@@ -622,7 +622,7 @@ mod tests {
         let path = std::env::temp_dir().join(format!(
             "favorites-{}-{}.txt",
             std::process::id(),
-            chrono::Local::now().timestamp_nanos_opt().unwrap()
+            std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos()
         ));
         record_favorite(&path, "zh:金融研究", true).unwrap();
         assert!(read_favorites(&path).unwrap().contains("zh:金融研究"));

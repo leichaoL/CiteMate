@@ -9,7 +9,7 @@ fn fixture() -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "citmate-output-{}-{id}-{}",
         std::process::id(),
-        Local::now().format("%Y%m%d-%H%M%S-%f")
+        std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
     let source = dir.join("虚构输入.docx");
@@ -40,6 +40,22 @@ fn interrupted_overwrite_keeps_both_the_previous_csv_and_input() {
     assert_eq!(fs::read(&input).unwrap(), b"original");
     assert_eq!(fs::read(&path).unwrap(), b"accepted");
     assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), stamp);
+}
+
+#[test]
+fn default_output_paths_keep_the_timestamp_and_extension() {
+    let input = Path::new("示例.docx");
+    for (kind, pattern) in [
+        (REPORT, r"^示例\.reference-check-[0-9]{8}_[0-9]{6}\.csv$"),
+        (
+            HIGHLIGHT,
+            r"^示例\.reference-highlight-[0-9]{8}_[0-9]{6}\.docx$",
+        ),
+    ] {
+        assert!(regex::Regex::new(pattern)
+            .unwrap()
+            .is_match(kind.default_path(input).to_str().unwrap()));
+    }
 }
 
 #[test]

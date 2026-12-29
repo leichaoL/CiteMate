@@ -1911,6 +1911,7 @@ fn library_all_chinese_files_match_embedded_profiles() {
         .by_index(0)
         .unwrap()
         .name()
+        .unwrap()
         .split('/')
         .next()
         .unwrap()

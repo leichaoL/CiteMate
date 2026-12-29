@@ -51,6 +51,8 @@ fn main() -> Result<()> {
     out.start_file(
         "catalog.json",
         SimpleFileOptions::default()
+            // 固定 ZIP 的创建系统标记，确保在 Windows 上也能复建原包。
+            .system(zip::System::Unix)
             .compression_method(zip::CompressionMethod::Deflated)
             .last_modified_time(zip::DateTime::default()),
     )?;

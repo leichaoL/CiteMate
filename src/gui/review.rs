@@ -913,7 +913,7 @@ mod tests {
         use std::{fs::File, io::Write};
         let path = std::env::temp_dir().join(format!(
             "desk-{}.docx",
-            chrono::Local::now().timestamp_nanos_opt().unwrap()
+            std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos()
         ));
         let mut zip = zip::ZipWriter::new(File::create_new(&path).unwrap());
         zip.start_file(
