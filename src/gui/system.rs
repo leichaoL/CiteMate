@@ -204,6 +204,10 @@ impl ReferenceCheckerApp {
                 self.app_settings = true;
                 ui.close();
             }
+            if ui.add(widgets::button("关于引文助手")).clicked() {
+                self.about = Some(about::About::new());
+                ui.close();
+            }
         });
     }
 }

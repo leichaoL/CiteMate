@@ -117,11 +117,15 @@ impl ReferenceCheckerApp {
         if self.show_help {
             draw_help_modal(context, &mut self.show_help, &mut self.icon_cache);
         }
+        if self.about.as_mut().is_some_and(|about| about.show(context)) {
+            self.about = None;
+        }
     }
 
     pub(super) fn page_blocked(&self) -> bool {
         // 读屏操作可直接触发底层按钮，遮罩本身只挡住鼠标。
         self.show_help
+            || self.about.is_some()
             || self.desk.correcting_reference()
             || self.style_picker.is_some()
             || self.edits.busy()
@@ -298,6 +302,7 @@ impl ReferenceCheckerApp {
             return;
         }
         if self.show_help
+            || self.about.is_some()
             || self.desk.correcting_reference()
             || self.settings_open
             || self.style_picker.is_some()

@@ -31,6 +31,51 @@ impl Window {
 }
 
 #[test]
+fn about_displays_offline_licenses_from_both_menus() {
+    let doc = replacement_fixture();
+    for theme in [Theme::Light, Theme::Dark] {
+        let size = egui::vec2(920., 700.);
+        for mut w in [
+            Window::setup(size, theme, 14),
+            Window::results(&doc, size, theme, 18),
+        ] {
+            let screen = w.app.session.screen;
+            w.frame(vec![]);
+            w.click("更多");
+            w.click("关于引文助手");
+            assert!(w.app.page_blocked());
+            w.key(Modifiers::NONE, Key::F1);
+            assert!(!w.app.show_help);
+            w.label("第三方许可");
+            w.label("MITNC-1.0");
+            w.click("Ubuntu Light");
+            w.scroll_text("UBUNTU FONT LICENCE");
+            w.click("citeproc-js");
+            let (text, clip) = w.scroll_text("Common Public Attribution License");
+            assert!(text.height() > clip.height());
+            w.wheel_at(clip.center(), egui::vec2(0., -260.));
+            assert!(w.scroll_text("Common Public Attribution License").0.top() < text.top());
+            w.key(Modifiers::NONE, Key::Escape);
+            w.frame(vec![]);
+            assert!(!w.app.page_blocked() && w.app.session.screen == screen);
+            w.click("更多");
+            w.click("关于引文助手");
+            w.click("搜索组件");
+            w.frame(vec![Event::Text("quickjs".into())]);
+            w.frame(vec![]);
+            w.label("QuickJS");
+            w.scroll_text("Fabrice Bellard");
+            w.frame(vec![Event::Text("xyz".into())]);
+            w.frame(vec![]);
+            w.label("未找到组件");
+            assert!(!w.shows("QuickJS"));
+            w.click("关闭");
+            assert!(!w.app.page_blocked());
+        }
+    }
+}
+
+#[test]
 fn citeproc_attribution_is_visible_on_startup_and_only_opens_on_click() {
     const CREDIT: &str = "(c) Frank Bennett   ·   citeproc-js implements the Citation Style Language   ·   https://citationstyles.org/";
     let source = clean_manuscript();

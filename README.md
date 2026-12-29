@@ -2,7 +2,7 @@
 
 引文助手是一款 Windows 桌面工具。拖入 Word 文稿后，作者可以逐处检查正文引文对应哪条参考文献，也可以从文末反查每条文献在哪里被引用。
 
-**版本 0.22.4**　[使用手册](docs/guide.md) · [命令行](docs/guide.md#命令行用法) · [开发](#开发) · [第三方资源](THIRD_PARTY.md)
+**版本 0.22.4**　[使用手册](docs/guide.md) · [命令行](docs/guide.md#命令行用法) · [开发](#开发) · [许可与署名](#许可与署名)
 
 ## 第一次核查
 
@@ -62,4 +62,8 @@ cargo clippy --locked --all-targets -- -D warnings
 
 CitMate 的原创代码、文档和应用图标采用 [MIT + NO CLAUDE 1.0（MITNC-1.0）](LICENSE)。这是一份源码可用许可。第 2 条排除 Anthropic 等特定对象，保留独立用户为自身目的选择工具的权利。复制和再分发时请保留版权声明、许可声明和排除条款。
 
-引文助手使用 [Citation Style Language（CSL）项目](https://citationstyles.org/) 的样式和语言文件，并通过 citeproc-js 排版。第三方资源与依赖各自沿用原许可，适用范围、署名与源码位置见[第三方说明](THIRD_PARTY.md)。
+在 **更多 → 关于引文助手** 中可以离线查阅项目许可和第三方声明。第三方作品保留各自的许可。
+
+- [Citation Style Language（CSL）项目](https://citationstyles.org/) 和 Zotero 中文社区的样式、语言文件、改编的目录及期刊样例按 [CC BY-SA 3.0](assets/csl/LICENSE-CC-BY-SA-3.0.txt) 分发。[资源说明](assets/csl/README.md)列出版本、作者和改编内容，样式来源及署名也可通过 `--list-csl` 查看。
+- citeproc-js 2.4.63（© 2009–2019 Frank Bennett）选用 [CPAL 1.0](assets/csl/LICENSE-citeproc-js.txt)。图形界面启动时按第 14 条和附录 B 显示署名。解压 [processor.zip](assets/csl/processor.zip) 可取得未经改动的 `citeproc_commonjs.js`、原始双许可声明和包信息，亦可下载[上游源码包](https://registry.npmjs.org/citeproc/-/citeproc-2.4.63.tgz)。
+- [组件声明](assets/licenses.json)随程序内嵌。更新 [Cargo.lock](Cargo.lock) 并完成构建后，在 Windows 上用 Python 3.11 或更高版本运行 `python scripts/collect-licenses.py` 复建。加上 `--check` 可只检查一致性。分发前请核对新增组件、字体及原生库的授权。

@@ -10,6 +10,7 @@ use citmate::{
     NumericDelimiter, ReferenceStatus, RevisionView, RowCategory, APP_NAME, CSL_PRESETS,
 };
 
+mod about;
 mod app;
 #[cfg(windows)]
 mod backdrop;
@@ -148,6 +149,7 @@ struct ReferenceCheckerApp {
     auto_started: bool,
     /// 是否显示帮助弹窗。
     show_help: bool,
+    about: Option<about::About>,
     settings_open: bool,
     /// SVG 图标纹理缓存。
     icon_cache: IconCache,
@@ -197,6 +199,7 @@ impl Default for ReferenceCheckerApp {
             desk: Default::default(),
             auto_started: false,
             show_help: false,
+            about: None,
             settings_open: false,
             icon_cache: IconCache::default(),
             perf: PerfTracker::default(),
