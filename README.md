@@ -65,5 +65,5 @@ CitMate 的原创代码、文档和应用图标采用 [MIT + NO CLAUDE 1.0（MIT
 在 **更多 → 关于引文助手 → 许可与致谢** 中可以离线查阅项目许可和第三方声明。选中 citeproc-js 可查看作者、用途及 CSL 官网链接。第三方作品保留各自的许可。
 
 - [Citation Style Language（CSL）项目](https://citationstyles.org/) 和 Zotero 中文社区的样式、语言文件、改编的目录及期刊样例按 [CC BY-SA 3.0](assets/csl/LICENSE-CC-BY-SA-3.0.txt) 分发。[资源说明](assets/csl/README.md)列出版本、作者和改编内容，样式来源及署名也可通过 `--list-csl` 查看。
-- citeproc-js 2.4.63（© 2009–2019 Frank Bennett）选用 [CPAL 1.0](assets/csl/LICENSE-citeproc-js.txt)。图形界面启动时按第 14 条和附录 B 显示署名。解压 [processor.zip](assets/csl/processor.zip) 可取得未经改动的 `citeproc_commonjs.js`、原始双许可声明和包信息，亦可下载[上游源码包](https://registry.npmjs.org/citeproc/-/citeproc-2.4.63.tgz)。
+- citeproc-js 2.4.63（© 2009–2019 Frank Bennett）选用 [CPAL 1.0](assets/csl/LICENSE-citeproc-js.txt)。当前图形版仅在「许可与致谢」中显示署名，未满足第 14 条及附录 B 要求的每次启动展示条件。对外分发前须恢复启动署名或取得允许其他展示方式的授权。解压 [processor.zip](assets/csl/processor.zip) 可取得未经改动的 `citeproc_commonjs.js`、原始双许可声明和包信息，亦可下载[上游源码包](https://registry.npmjs.org/citeproc/-/citeproc-2.4.63.tgz)。
 - [组件声明](assets/licenses.json)随程序内嵌。更新 [Cargo.lock](Cargo.lock) 并完成构建后，在 Windows 上用 Python 3.11 或更高版本运行 `python scripts/collect-licenses.py` 复建。加上 `--check` 可只检查一致性。分发前请核对新增组件、字体及原生库的授权。

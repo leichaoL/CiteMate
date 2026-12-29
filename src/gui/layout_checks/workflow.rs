@@ -115,71 +115,64 @@ fn about_displays_offline_licenses_from_both_menus() {
 }
 
 #[test]
-fn citeproc_attribution_is_read_only_and_expires_after_startup() {
-    const CREDIT: &str = "(c) Frank Bennett   ·   citeproc-js implements the Citation Style Language   ·   https://citationstyles.org/";
+fn citeproc_attribution_stays_out_of_startup_and_results() {
+    fn check_page(w: &Window, action: &str) -> Rect {
+        for item in &w.output.shapes {
+            if let egui::Shape::Text(t) = &item.shape {
+                let text = &t.galley.job.text;
+                for credit in ["Frank Bennett", "citeproc-js", "citationstyles.org"] {
+                    assert!(!text.contains(credit), "{action} 页出现启动署名：{text}");
+                }
+            }
+        }
+        assert!(!w
+            .output
+            .platform_output
+            .commands
+            .iter()
+            .any(|c| matches!(c, egui::OutputCommand::OpenUrl(_))));
+        w.label(action)
+    }
+
     let source = clean_manuscript();
+    let doc = replacement_fixture();
     for mode in [Theme::Light, Theme::Dark] {
-        for (width, height) in [(920., 700.), (1080., 840.)] {
-            let mut w = Window::setup(egui::vec2(width, height), mode, 18);
-            w.input(egui::RawInput {
-                time: Some(15.),
-                ..Default::default()
-            });
+        for size in [egui::vec2(920., 700.), egui::vec2(1080., 840.)] {
+            let mut w = Window::setup(size, mode, 18);
             w.frame(vec![]);
-            let credit = w.label(CREDIT);
-            let choose = w.label("选择文稿");
-            assert!(credit.top() > choose.bottom());
-            assert!(!w
-                .output
-                .platform_output
-                .commands
-                .iter()
-                .any(|c| matches!(c, egui::OutputCommand::OpenUrl(_))));
-            w.frame(vec![Event::PointerMoved(credit.center())]);
-            assert_ne!(
-                w.output.platform_output.cursor_icon,
-                egui::CursorIcon::PointingHand
-            );
-            assert!(w.urls_for_click(credit.center()).is_empty());
-            assert_eq!(w.label("选择文稿"), choose);
-            assert!(!w.app.page_blocked() && w.app.session.screen == AppScreen::Setup);
+            let choose = check_page(&w, "选择文稿");
             w.drop_manuscript(&source);
-            assert!(w.label(CREDIT).top() > w.label("开始核查").bottom());
-            let (_tx, rx) = std::sync::mpsc::channel();
-            w.app.session.receiver = Some(rx);
-            w.frame(vec![]);
-            assert!(w.label(CREDIT).top() > w.label("核查中…").bottom());
-            w.input(egui::RawInput {
-                time: Some(20.9),
-                ..Default::default()
-            });
-            w.label(CREDIT);
-            w.input(egui::RawInput {
-                time: Some(21.1),
-                ..Default::default()
-            });
-            assert!(!w.shows(CREDIT));
+            let start = check_page(&w, "开始核查");
+            for time in [5.9, 6.1] {
+                w.input(egui::RawInput {
+                    time: Some(time),
+                    ..Default::default()
+                });
+                assert_eq!(check_page(&w, "开始核查"), start);
+                let (_tx, rx) = std::sync::mpsc::channel();
+                w.app.session.receiver = Some(rx);
+                w.frame(vec![]);
+                check_page(&w, "核查中…");
+                w.app.session.receiver = None;
+            }
             w.app.session.path.clear();
-            w.app.session.receiver = None;
             w.frame(vec![]);
-            assert!(!w.shows(CREDIT));
-            assert_eq!(w.label("选择文稿"), choose);
+            assert_eq!(check_page(&w, "选择文稿"), choose);
+
+            let mut w = Window::results(&doc, size, mode, 16);
+            let export = check_page(&w, "导出…");
+            let body = w.scroll_text("林远");
+            w.app.auto_started = true;
+            for time in [0.1, 5.9, 6.1] {
+                w.input(egui::RawInput {
+                    time: Some(time),
+                    ..Default::default()
+                });
+                assert_eq!(check_page(&w, "导出…"), export);
+                assert_eq!(w.scroll_text("林远"), body);
+            }
         }
     }
-    let mut w = Window::results(
-        &replacement_fixture(),
-        egui::vec2(920., 700.),
-        Theme::Light,
-        16,
-    );
-    w.app.auto_started = true;
-    w.frame(vec![]);
-    w.label(CREDIT);
-    w.input(egui::RawInput {
-        time: Some(7.),
-        ..Default::default()
-    });
-    assert!(!w.shows(CREDIT));
 }
 
 #[test]

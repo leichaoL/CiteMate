@@ -147,7 +147,6 @@ struct ReferenceCheckerApp {
     desk: review::Desk,
     /// WRC_AUTO_START 已触发过标记，避免重复启动。
     auto_started: bool,
-    startup_notice_until: Option<f64>,
     /// 是否显示帮助弹窗。
     show_help: bool,
     about: Option<about::About>,
@@ -199,7 +198,6 @@ impl Default for ReferenceCheckerApp {
             style_picker: None,
             desk: Default::default(),
             auto_started: false,
-            startup_notice_until: None,
             show_help: false,
             about: None,
             settings_open: false,

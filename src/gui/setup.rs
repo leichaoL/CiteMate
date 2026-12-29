@@ -93,11 +93,6 @@ impl ReferenceCheckerApp {
         !self.checking() && !self.app_settings && !self.settings_open && !self.page_blocked()
     }
 
-    fn floating_preview(&self, glass_active: bool, now: f64) -> bool {
-        // 浮动纸面会延伸至窗口下沿。启动提示结束前固定底栏，操作按钮位置保持不变。
-        glass_active && !self.checking() && self.startup_notice_until.is_none_or(|end| now >= end)
-    }
-
     pub(super) fn draw_setup_view(&mut self, ui: &mut egui::Ui) {
         let p = palette(ui);
         let enabled = self.setup_enabled();
@@ -152,8 +147,7 @@ impl ReferenceCheckerApp {
         let bounds = ui.available_rect_before_wrap();
         let has_document = !self.session.path.is_empty();
         let empty = !has_document || dragging;
-        let floating =
-            !empty && self.floating_preview(glass::active(ui.ctx()), ui.input(|i| i.time));
+        let floating = !empty && !self.checking() && glass::active(ui.ctx());
         let (mut body, footer) = document_and_footer(bounds, floating);
         if !has_document {
             body.max.y = bounds.bottom() - 10.;
@@ -750,13 +744,6 @@ mod tests {
 
     #[test]
     fn footer_clears_paper_edges_without_moving_the_actions() {
-        let app = ReferenceCheckerApp {
-            startup_notice_until: Some(6.),
-            ..Default::default()
-        };
-        assert!(!app.floating_preview(true, 5.9));
-        assert!(app.floating_preview(true, 6.));
-        assert!(!app.floating_preview(false, 6.));
         for size in [
             vec2(920., 700.),
             vec2(1080., 840.),
@@ -764,12 +751,11 @@ mod tests {
             vec2(1920., 1080.),
         ] {
             let bounds = Rect::from_min_size(pos2(0., 54.), size - vec2(0., 54.));
-            let (short, fixed) = document_and_footer(bounds, app.floating_preview(true, 5.9));
-            let (paper, footer) = document_and_footer(bounds, app.floating_preview(true, 6.));
+            let (paper, footer) = document_and_footer(bounds, true);
+            let (short, fixed) = document_and_footer(bounds, false);
             assert_eq!(footer, fixed);
             assert!(paper.contains_rect(footer.expand(16.)));
             assert!(short.bottom() < fixed.top());
-            assert!(fixed.bottom() <= bounds.bottom() - 28.);
             assert_eq!(footer.center().x, bounds.center().x);
             assert_eq!(footer.height(), CONTROL_HEIGHT + 24.);
         }
