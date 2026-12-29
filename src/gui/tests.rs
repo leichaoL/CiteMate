@@ -283,7 +283,9 @@ fn light_theme_keeps_paper_white_and_highlight_colors_unchanged() {
 #[test]
 fn paper_and_controls_have_distinct_roles_in_both_themes() {
     let ctx = egui::Context::default();
-    ctx.set_fonts(theme::configure_fonts(&ctx));
+    let fonts = theme::configure_fonts(&ctx);
+    let light = fonts.font_data.contains_key("msyhl.ttc");
+    ctx.set_fonts(fonts);
     for mode in [egui::Theme::Light, egui::Theme::Dark] {
         ctx.set_theme(mode);
         apply_style(&ctx, mode);
@@ -298,7 +300,7 @@ fn paper_and_controls_have_distinct_roles_in_both_themes() {
                 egui::FontFamily::Proportional
             );
         }
-        if Path::new(r"C:\Windows\Fonts\msyhl.ttc").is_file() {
+        if light {
             assert_eq!(
                 style.text_styles[&egui::TextStyle::Button].family,
                 egui::FontFamily::Name("controls".into())

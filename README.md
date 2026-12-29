@@ -13,6 +13,18 @@
 
 核查和导出保持原稿不变。文献写法替换需要单独发起，默认写入新副本。
 
+## 运行环境
+
+在 Windows x64 上，核查 `.docx`、手动纠错和导出都可以独立运行，无需安装 Word 或 Zotero。
+
+| 功能 | 运行条件 |
+| --- | --- |
+| 中文界面 | 自动从 Windows 系统字体目录加载 Segoe UI、微软雅黑等可用字体。缺少雅黑细体时，按钮使用常规字重。请确保系统已安装简体中文字体。 |
+| 定位到 Word、查找 Word 选区 | 建议使用 Windows 桌面版 Microsoft Word 2016 或更新版本，包括 Microsoft 365。通过[跨进程 COM](https://learn.microsoft.com/en-us/windows/win32/winprog64/process-interoperability) 连接，兼容目标包括 32 位和 64 位 Word。 |
+| 核验 Zotero 个人库 | 建议使用 Zotero 7 或更新版本，开启[本地 API v3](https://www.zotero.org/support/dev/web_api/v3/local_api)。此功能默认关闭。 |
+
+以上版本为建议范围，实际能否连接取决于客户端提供的接口。程序无需配置 Word 或 Zotero 的安装路径。
+
 ## 常用功能
 
 | 想做什么 | 从哪里开始 |

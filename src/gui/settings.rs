@@ -279,7 +279,7 @@ impl ReferenceCheckerApp {
                                 }
                                 self.save_preferences();
                             }
-                            ui.colored_label(p.text_dim, "开启后请保持 Zotero 运行。核查时只读核对个人库，在引文和文献旁显示依据。");
+                            ui.colored_label(p.text_dim, "建议使用 Zotero 7 或更高版本。在「设置 → 高级」允许本机通信，核验时保持运行。程序只读访问个人库。");
                         });
                         group(ui, "个人识别规则", self.display.transparency, |ui| {
                             self.correction_settings(ui)

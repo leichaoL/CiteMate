@@ -316,9 +316,10 @@ fn zotero_retry_refresh_and_stale_reply_are_local_to_the_page() {
     let doc = sample();
     let mut w = Window::results(&doc, egui::vec2(920., 700.), Theme::Light, 16);
     let (tx, _) = enable(&mut w);
-    tx.send(Err("本机连接失败".into())).unwrap();
+    let failure = "Zotero 8.0.1 返回 API v4，核验需要本地 API v3。";
+    tx.send(Err(failure.into())).unwrap();
     w.frame(vec![]);
-    w.label("本机连接失败");
+    w.label(failure);
     assert!(w.app.can_export() && !w.shows(LINK));
     w.click("重试");
     let (tx, _) = request(&mut w);

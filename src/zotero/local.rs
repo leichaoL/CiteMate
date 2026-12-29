@@ -29,27 +29,43 @@ fn parse(bytes: &[u8]) -> Result<Page> {
         .split_whitespace()
         .nth(1)
         .context("缺少 Zotero 响应状态")?;
-    if status == "403" {
-        bail!("请在 Zotero 设置的「高级」中允许本机其他应用与 Zotero 通信，然后重试。");
-    }
-    ensure!(
-        status == "200",
-        "本机 Zotero 返回 HTTP {status}，请检查客户端后重试。"
-    );
     let header = |key: &str| {
         head.lines()
             .filter_map(|s| s.split_once(':'))
             .find(|(k, _)| k.eq_ignore_ascii_case(key))
             .map(|(_, v)| v.trim())
-            .with_context(|| format!("Zotero 未返回 {key}"))
+            .filter(|v| !v.is_empty())
     };
-    ensure!(
-        header("Zotero-API-Version")? == "3",
-        "需要支持本地 API v3 的 Zotero。"
-    );
+    // 客户端号只用于诊断。库版本用于核对分页快照，实际兼容性由 API 决定。
+    let client = || match header("X-Zotero-Version") {
+        Some(v) => format!("Zotero {v}"),
+        None => "本机 Zotero".into(),
+    };
+    match status {
+        "200" => {}
+        "403" => bail!("请在 Zotero 设置的「高级」中允许本机其他应用与 Zotero 通信，然后重试。"),
+        "404" => bail!(
+            "{} 未提供个人库接口（HTTP 404）。请使用支持本地 API v3 的 Zotero 7 或更高版本。",
+            client()
+        ),
+        "501" => bail!(
+            "{} 不支持本次本地 API v3 请求（HTTP 501）。请检查客户端版本。",
+            client()
+        ),
+        _ => bail!("{} 返回 HTTP {status}，请检查客户端后重试。", client()),
+    }
+    match header("Zotero-API-Version") {
+        Some("3") => {}
+        Some(v) => bail!("{} 返回 API v{v}，核验需要本地 API v3。", client()),
+        None => bail!(
+            "{} 未返回本地 API 版本。请确认端口 23119 由支持 API v3 的 Zotero 使用。",
+            client()
+        ),
+    }
+    let required = |key: &str| header(key).with_context(|| format!("Zotero 未返回 {key}"));
     Ok(Page {
-        total: header("Total-Results")?.parse()?,
-        version: header("Last-Modified-Version")?.parse()?,
+        total: required("Total-Results")?.parse()?,
+        version: required("Last-Modified-Version")?.parse()?,
         records: serde_json::from_slice(&bytes[split + 4..])
             .context("无法读取 Zotero 条目，请检查客户端版本")?,
     })
@@ -59,8 +75,9 @@ const LIMIT: usize = 100;
 
 fn request(start: usize) -> Result<Page> {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, 23119));
-    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(3))
-        .context("无法连接本机 Zotero。请启动桌面端，在设置的「高级」中允许本机通信后重试。")?;
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(3)).context(
+        "无法连接本机 Zotero（端口 23119）。请启动桌面端，在设置的「高级」中允许本机通信后重试。",
+    )?;
     stream.set_write_timeout(Some(Duration::from_secs(3)))?;
     stream.set_read_timeout(Some(Duration::from_secs(15)))?;
     // 本地 API 返回 HTTP/1.0，以连接关闭作为分页结束标记。
@@ -187,6 +204,32 @@ mod tests {
             Ok(p)
         })
         .is_err());
+    }
+    #[test]
+    fn compatibility_uses_the_api_and_distinguishes_library_and_client_versions() {
+        for client in [
+            "",
+            "X-Zotero-Version: 7.0.15\r\n",
+            "X-Zotero-Version: 10.0.7\r\n",
+        ] {
+            let raw = format!("HTTP/1.0 200 OK\r\n{client}zotero-api-version: 3\r\nTotal-Results: 0\r\nLast-Modified-Version: 8765\r\n\r\n[]");
+            assert_eq!(parse(raw.as_bytes()).unwrap().version, 8765);
+        }
+        for (status, api, expected) in [
+            (403, "", "高级"),
+            (404, "", "Zotero 7"),
+            (501, "", "API v3"),
+            (200, "", "未返回"),
+            (200, "Zotero-API-Version: 4\r\n", "API v4"),
+        ] {
+            let raw = format!("HTTP/1.0 {status} Test\r\nx-zotero-version: 8.0.1\r\n{api}Last-Modified-Version: 8765\r\n\r\n[]");
+            let message = parse(raw.as_bytes()).err().unwrap().to_string();
+            assert!(message.contains(expected), "{message}");
+            assert!(!message.contains("8765"));
+            if status != 403 {
+                assert!(message.contains("Zotero 8.0.1"), "{message}");
+            }
+        }
     }
     #[test]
     fn rejects_disabled_redirected_or_malformed_libraries() {

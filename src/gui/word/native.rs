@@ -7,8 +7,9 @@ use windows::{
     core::{w, Interface, Type, BSTR, GUID, PCWSTR, VARIANT},
     Win32::{
         Foundation::{
-            BOOL, DISP_E_PARAMNOTFOUND, HWND, LPARAM, MK_E_UNAVAILABLE, RPC_E_CALL_REJECTED,
-            RPC_E_SERVERCALL_RETRYLATER,
+            BOOL, DISP_E_MEMBERNOTFOUND, DISP_E_PARAMNOTFOUND, DISP_E_UNKNOWNNAME, E_ACCESSDENIED,
+            E_NOINTERFACE, HWND, LPARAM, MK_E_UNAVAILABLE, REGDB_E_CLASSNOTREG,
+            RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER,
         },
         Globalization::{CompareStringOrdinal, CSTR_EQUAL, LOCALE_USER_DEFAULT},
         System::{
@@ -64,6 +65,45 @@ fn word_busy(error: &anyhow::Error) -> bool {
     error
         .downcast_ref::<windows::core::Error>()
         .is_some_and(|e| matches!(e.code(), RPC_E_CALL_REJECTED | RPC_E_SERVERCALL_RETRYLATER))
+}
+
+fn activation_error(error: windows::core::Error) -> anyhow::Error {
+    let hint = match error.code() {
+        REGDB_E_CLASSNOTREG => {
+            "未找到已注册的桌面 Word。请安装或修复 Microsoft Word，或复制原文手动查找。"
+        }
+        E_ACCESSDENIED => "Windows 拒绝启动 Word。请以相同权限运行两个程序。",
+        _ => "无法启动桌面 Word。请先手动打开原稿后重试。",
+    };
+    anyhow::Error::new(error).context(hint)
+}
+
+// 连接已有窗口失败时尚未取得 Application，无法读取版本。
+fn connection_error(error: anyhow::Error) -> anyhow::Error {
+    navigation_error(error, || None)
+}
+
+// 只在实际调用缺少所需接口时读取当前实例的版本。版本和位数都不作为启动条件。
+fn navigation_error(
+    error: anyhow::Error,
+    version: impl FnOnce() -> Option<String>,
+) -> anyhow::Error {
+    match error
+        .downcast_ref::<windows::core::Error>()
+        .map(|e| e.code())
+    {
+        Some(DISP_E_UNKNOWNNAME | DISP_E_MEMBERNOTFOUND | E_NOINTERFACE) => {
+            let client = match version() {
+                Some(value) => format!("Word {value}"),
+                None => "当前 Word 实例".into(),
+            };
+            error.context(format!(
+                "{client} 缺少所需的自动化接口。建议使用 Windows 桌面版 Word 2016 或更高版本。"
+            ))
+        }
+        Some(E_ACCESSDENIED) => error.context("无法访问 Word。请以相同权限运行两个程序。"),
+        _ => error,
+    }
 }
 
 // 仅重试读取状态，不重放打开、选中或激活操作。
@@ -156,14 +196,21 @@ impl Object {
     }
 
     fn word_with_active_source(source: &str) -> Result<Option<Self>> {
-        let Some(app) = Self::word(&word_panes())? else {
+        let Some(app) = Self::word(&word_panes()).map_err(connection_error)? else {
             return Ok(None);
         };
-        if app.object("Documents")?.int("Count")? == 0 {
-            return Ok(None);
-        }
-        app.object("ActiveDocument")?.verify_doc(source)?;
-        Ok(Some(app))
+        let active = app.for_navigation(|| {
+            if app.object("Documents")?.int("Count")? == 0 {
+                return Ok(false);
+            }
+            app.object("ActiveDocument")?.verify_doc(source)?;
+            Ok(true)
+        })?;
+        Ok(active.then_some(app))
+    }
+
+    fn for_navigation<T>(&self, action: impl FnOnce() -> Result<T>) -> Result<T> {
+        action().map_err(|error| navigation_error(error, || self.string("Version").ok()))
     }
 
     fn find_document(&self, source: &str) -> Result<Option<Self>> {
@@ -442,32 +489,39 @@ fn selected_text(text: &str) -> Result<String> {
     Ok(value.to_owned())
 }
 
-fn locate_document(source: &str, stamp: DocumentVersion, probe: bool) -> Result<(Object, Object)> {
+fn locate_application(source: &str, probe: bool) -> Result<(Object, Option<Object>)> {
     let running = wait_for_word(WORD_WAIT, || {
         let panes = word_panes();
-        let Some(app) = Object::word(&panes)? else {
+        let Some(app) = Object::word(&panes).map_err(connection_error)? else {
             return Ok(None);
         };
-        if let Some(doc) = app.find_document(source)? {
+        if let Some(doc) = app.for_navigation(|| app.find_document(source))? {
             return Ok(Some((app, Some(doc))));
         }
         for pane in panes.into_iter().skip(1) {
-            let other = Object::from_pane(pane)?;
-            if let Some(doc) = other.find_document(source)? {
+            let other = Object::from_pane(pane).map_err(connection_error)?;
+            if let Some(doc) = other.for_navigation(|| other.find_document(source))? {
                 return Ok(Some((other, Some(doc))));
             }
         }
         Ok(Some((app, None)))
     })?;
-    let (app, existing) = match running {
-        Some(found) => found,
-        None => {
-            ensure!(!probe, "未连接到测试用 Word 实例");
-            let app = unsafe { CoCreateInstance(&WORD, None, CLSCTX_LOCAL_SERVER) }
-                .context("无法启动桌面 Word，请确认已安装 Microsoft Word")?;
-            (Object(app), None)
-        }
-    };
+    if let Some(found) = running {
+        return Ok(found);
+    }
+    ensure!(!probe, "未连接到测试用 Word 实例");
+    let app =
+        unsafe { CoCreateInstance(&WORD, None, CLSCTX_LOCAL_SERVER) }.map_err(activation_error)?;
+    Ok((Object(app), None))
+}
+
+fn locate_document(
+    app: &Object,
+    existing: Option<Object>,
+    source: &str,
+    stamp: DocumentVersion,
+    probe: bool,
+) -> Result<Object> {
     if !probe && !bool::try_from(&app.get("Visible")?)? {
         app.put("Visible", true.into())?;
     }
@@ -482,7 +536,7 @@ fn locate_document(source: &str, stamp: DocumentVersion, probe: bool) -> Result<
         }
     };
     doc.call("Activate", DISPATCH_METHOD, &mut [])?;
-    Ok((app, doc))
+    Ok(doc)
 }
 
 // 复用定位时的精确路径与 Saved 校验，不启动 Word，也不改变选区。
@@ -518,30 +572,72 @@ pub(super) fn navigate(
     if t.text.is_empty() {
         let app = wait_for_word(WORD_WAIT, || Object::word_with_active_source(source))?
             .context("请在桌面 Word 中打开本次核查的原稿并选中文字。")?;
+        return app.for_navigation(|| {
+            verify_version(source.as_ref(), stamp)?;
+            let selection = app.object("Selection")?.object("Range")?;
+            selection.object("Document")?.verify_doc(source)?;
+            ensure!(
+                (1..=500).contains(&(selection.int("End")? - selection.int("Start")?)),
+                SELECTION_HINT
+            );
+            selected_text(&selection.string("Text")?)
+        });
+    }
+    let (app, existing) = locate_application(source, probe)?;
+    app.for_navigation(|| {
+        let doc = locate_document(&app, existing, source, stamp, probe)?;
+        let target = matching_range(&doc, t)?;
+        // 搜索期间用户可能切换文档。只在原稿仍处于活动状态时选中。
         verify_version(source.as_ref(), stamp)?;
-        let selection = app.object("Selection")?.object("Range")?;
-        selection.object("Document")?.verify_doc(source)?;
-        ensure!(
-            (1..=500).contains(&(selection.int("End")? - selection.int("Start")?)),
-            SELECTION_HINT
-        );
-        return selected_text(&selection.string("Text")?);
-    }
-    let (app, doc) = locate_document(source, stamp, probe)?;
-    let target = matching_range(&doc, t)?;
-    // 搜索期间用户可能切换文档。只在原稿仍处于活动状态时选中。
-    verify_version(source.as_ref(), stamp)?;
-    app.object("ActiveDocument")?.verify_doc(source)?;
-    target.call("Select", DISPATCH_METHOD, &mut [])?;
-    if !probe {
-        app.call("Activate", DISPATCH_METHOD, &mut [])?;
-    }
-    Ok(String::new())
+        app.object("ActiveDocument")?.verify_doc(source)?;
+        target.call("Select", DISPATCH_METHOD, &mut [])?;
+        if !probe {
+            app.call("Activate", DISPATCH_METHOD, &mut [])?;
+        }
+        Ok(String::new())
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn word_compatibility_distinguishes_activation_and_optional_interfaces() {
+        use windows::core::Error;
+        let absent = activation_error(Error::from_hresult(REGDB_E_CLASSNOTREG));
+        assert!(absent.to_string().contains("安装或修复"));
+        let blocked = activation_error(Error::from_hresult(E_ACCESSDENIED));
+        assert!(blocked.to_string().contains("权限"));
+        let denied = anyhow::Error::new(Error::from_hresult(E_ACCESSDENIED)).context("连接窗口");
+        let message = connection_error(denied);
+        assert!(message.to_string().contains("相同权限"));
+        assert!(format!("{message:#}").contains("连接窗口"));
+        assert!(word_busy(&connection_error(
+            Error::from_hresult(RPC_E_CALL_REJECTED).into()
+        )));
+        for code in [DISP_E_UNKNOWNNAME, DISP_E_MEMBERNOTFOUND, E_NOINTERFACE] {
+            let err =
+                anyhow::Error::new(Error::from_hresult(code)).context("无法访问 Word 的 Selection");
+            let message = navigation_error(err, || Some("16.0".into()));
+            assert!(message.to_string().contains("Word 16.0"));
+            assert!(format!("{message:#}").contains("Selection"));
+        }
+        let err = anyhow::Error::new(Error::from_hresult(DISP_E_UNKNOWNNAME)).context("Documents");
+        let message = navigation_error(err, || None);
+        assert!(format!("{message:#}").contains("Documents"));
+        assert!(!message.to_string().contains("Version"));
+        for err in [
+            anyhow::anyhow!("原稿有未保存的修改"),
+            Error::from_hresult(RPC_E_CALL_REJECTED).into(),
+        ] {
+            let expected = err.to_string();
+            assert_eq!(
+                navigation_error(err, || panic!("不应探测版本")).to_string(),
+                expected
+            );
+        }
+    }
 
     #[test]
     #[ignore = "通过 scripts/verify-word.ps1 启动，需桌面 Word"]

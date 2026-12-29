@@ -254,8 +254,33 @@ pub fn palette_ctx(context: &egui::Context) -> &'static ThemeColors {
     display_colors(resolved_theme(context), super::glass::frosted(context))
 }
 
-/// 正文、表格与标题共用常规字重，只有控件文字使用雅黑细体。
+#[cfg(windows)]
+fn font_directory() -> windows::core::Result<std::path::PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows::Win32::{
+        System::Com::CoTaskMemFree,
+        UI::Shell::{FOLDERID_Fonts, SHGetKnownFolderPath, KF_FLAG_DEFAULT},
+    };
+    // 系统返回已分配的 UTF-16 字符串。复制出路径后立即释放。
+    unsafe {
+        let path = SHGetKnownFolderPath(&FOLDERID_Fonts, KF_FLAG_DEFAULT, None)?;
+        let folder = std::ffi::OsString::from_wide(path.as_wide());
+        CoTaskMemFree(Some(path.0.cast()));
+        Ok(folder.into())
+    }
+}
+
 pub(super) fn configure_fonts(context: &egui::Context) -> egui::FontDefinitions {
+    #[cfg(windows)]
+    match font_directory() {
+        Ok(dir) => return fonts_from(context, &dir),
+        Err(error) => eprintln!("无法读取系统字体目录，使用界面默认字体。{error}"),
+    }
+    egui::FontDefinitions::default()
+}
+
+/// 正文、表格与标题共用常规字重，只有控件文字使用雅黑细体。
+fn fonts_from(context: &egui::Context, folder: &std::path::Path) -> egui::FontDefinitions {
     use egui::{FontFamily, TextStyle};
     let mut fonts = egui::FontDefinitions::default();
     for file in [
@@ -265,7 +290,7 @@ pub(super) fn configure_fonts(context: &egui::Context) -> egui::FontDefinitions 
         "simhei.ttf",
         "simsun.ttc",
     ] {
-        if let Ok(bytes) = std::fs::read(std::path::Path::new(r"C:\Windows\Fonts").join(file)) {
+        if let Ok(bytes) = std::fs::read(folder.join(file)) {
             fonts
                 .font_data
                 .insert(file.into(), egui::FontData::from_owned(bytes).into());
@@ -292,6 +317,56 @@ pub(super) fn configure_fonts(context: &egui::Context) -> egui::FontDefinitions 
         });
     }
     fonts
+}
+
+#[cfg(windows)]
+#[test]
+fn fonts_follow_the_system_folder_and_available_weights() {
+    use egui::FontFamily;
+    let system = font_directory().unwrap();
+    assert!(system.is_absolute() && system.is_dir());
+    let actual = configure_fonts(&egui::Context::default());
+    for file in [
+        "segoeui.ttf",
+        "msyh.ttc",
+        "msyhl.ttc",
+        "simhei.ttf",
+        "simsun.ttc",
+    ] {
+        assert_eq!(
+            actual.font_data.contains_key(file),
+            system.join(file).is_file()
+        );
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("自定义 字体目录");
+    std::fs::create_dir(&folder).unwrap();
+    let controls = FontFamily::Name("controls".into());
+    let body = FontFamily::Proportional;
+    let load = || fonts_from(&egui::Context::default(), &folder);
+    let empty = load();
+    assert!(!empty.families[&body].is_empty());
+    assert!(!empty.families.contains_key(&controls));
+    // 只核对字体注册顺序，使用已有的内置字体构造测试文件。
+    let sample = empty.font_data[&empty.families[&body][0]].font.as_ref();
+    for name in ["simsun.ttc", "msyh.ttc"] {
+        std::fs::write(folder.join(name), sample).unwrap();
+    }
+    let regular = load();
+    assert_eq!(regular.families[&body][..2], ["msyh.ttc", "simsun.ttc"]);
+    assert!(!regular.families.contains_key(&controls));
+    std::fs::write(folder.join("msyhl.ttc"), sample).unwrap();
+    assert_eq!(load().families[&controls][0], "msyhl.ttc");
+    std::fs::write(folder.join("segoeui.ttf"), sample).unwrap();
+    let both = load();
+    assert_eq!(
+        both.families[&controls][..3],
+        ["segoeui.ttf", "msyhl.ttc", "msyh.ttc"]
+    );
+    assert_eq!(
+        both.families[&body][..3],
+        ["segoeui.ttf", "msyh.ttc", "simsun.ttc"]
+    );
 }
 
 pub fn apply_style(context: &egui::Context, theme: egui::Theme) {
