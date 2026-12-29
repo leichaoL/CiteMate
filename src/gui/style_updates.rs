@@ -1,6 +1,6 @@
 //! 样式检查只由用户发起。预览与写入分开，关闭预览保留现有样式。
 use super::*;
-use citmate::csl_update::{self, Channel, Library, Preview, Status, Target};
+use citemate::csl_update::{self, Channel, Library, Preview, Status, Target};
 use std::sync::mpsc::{self, TryRecvError};
 
 pub(super) struct Panel {

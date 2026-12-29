@@ -70,10 +70,10 @@ fn journal_layout_warning_alone_does_not_allow_rewriting_the_same_text() {
         .result
         .rows
         .iter()
-        .any(|row| row.format_rules() == [citmate::FormatRule::ItalicJournal]));
+        .any(|row| row.format_rules() == [citemate::FormatRule::ItalicJournal]));
     let record = &mut doc.result.bibliography[0];
     let name = record.raw.find("Journal of Examples").unwrap();
-    record.suggestion = Some(Ok(citmate::FormattedReference {
+    record.suggestion = Some(Ok(citemate::FormattedReference {
         text: record.raw.clone(),
         italics: std::iter::once(name..name + "Journal of Examples".len()).collect(),
         ..Default::default()

@@ -1,6 +1,6 @@
 //! 由固定版本八种中文样式的中文布局经 Pandoc 3.8.3 排版，作者与篇名均为虚构。
 use super::*;
-use citmate::CslMode;
+use citemate::CslMode;
 
 const JOURNALS: [(&str, &str, &str); 8] = [
     (
@@ -471,7 +471,7 @@ fn bibliography_number_format_and_suffix_come_from_selected_style() {
 
 #[test]
 fn export_scopes_keep_source_text_and_skip_clean_citations() {
-    use citmate::{write_review_docx, CommentScope, HighlightPalette, ReviewOptions};
+    use citemate::{write_review_docx, CommentScope, HighlightPalette, ReviewOptions};
     let body = paragraph("（张三，2021；李四，2022）")
         + &paragraph("参考文献")
         + &paragraph("张三，《甲》，《学报》2021年第1期。")
@@ -626,7 +626,7 @@ fn expanded_chinese_catalog_checks_distinct_authors_years_and_ranges() {
             .replace("2021", "2019")
             .replace("42", "61")
             .replace("58", "72");
-        let s = citmate::csl_catalog().resolve(&journal).unwrap();
+        let s = citemate::csl_catalog().resolve(&journal).unwrap();
         let c = if s.family_label() == "数字编号" {
             "[1]"
         } else if journal == "会计研究" {
@@ -696,7 +696,7 @@ fn explicit_word_format_and_doi_use_reachable_bibliography_macros() {
 
 #[test]
 fn word_comments_anchor_splits_preserve_existing_threads_and_report() {
-    use citmate::{write_review_docx, HighlightPalette};
+    use citemate::{write_review_docx, HighlightPalette};
     let body = paragraph("正文前缀（张三，2022）后缀")
         + &paragraph("参考文献")
         + &paragraph("张三，2021，《甲》，《学报》第1期。");
@@ -797,7 +797,7 @@ fn chinese_title_before_quoted_journal() {
 
 #[test]
 fn weighted_recommendations_distinguish_all_eight_in_the_shortlist() {
-    let library = citmate::csl_catalog();
+    let library = citemate::csl_catalog();
     for (journal, citation, entry) in JOURNALS {
         let next = entry
             .replacen('1', "2", usize::from(entry.starts_with(['[', '（'])))

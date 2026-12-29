@@ -1,5 +1,5 @@
 use super::*;
-use citmate::{AuditKind, CitationStatus, CslMode, ReferenceStatus, RowCategory, RowSeverity};
+use citemate::{AuditKind, CitationStatus, CslMode, ReferenceStatus, RowCategory, RowSeverity};
 
 #[test]
 fn read_only_legacy_rows_keep_separate_status_and_severity() {
@@ -36,7 +36,7 @@ fn read_only_legacy_rows_keep_separate_status_and_severity() {
 
 #[test]
 fn candidate_text_comes_from_the_comparison_and_keeps_suffixes() {
-    use citmate::{CandidateDifference, CandidateEvidence};
+    use citemate::{CandidateDifference, CandidateEvidence};
     let (mut r, _) = check_fixture(
         &mini_docx(
             &[

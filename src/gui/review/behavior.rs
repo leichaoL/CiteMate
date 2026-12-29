@@ -1,6 +1,6 @@
 //! 从虚构稿同时核对双向关联、复核分组和实际导出行。
 use super::*;
-use citmate::{citation_color, CitationStatus};
+use citemate::{citation_color, CitationStatus};
 
 pub(super) fn check(paragraphs: &[&str], csl: CslMode) -> CheckedDocument {
     let xml = paragraphs
@@ -17,7 +17,7 @@ pub(super) fn check_xml(xml: &str, csl: CslMode) -> CheckedDocument {
         ..Default::default()
     };
     let version = crate::job::version(&input).unwrap();
-    let result = citmate::check_document(&input, &options).unwrap();
+    let result = citemate::check_document(&input, &options).unwrap();
     CheckedDocument {
         input,
         options,
@@ -28,7 +28,7 @@ pub(super) fn check_xml(xml: &str, csl: CslMode) -> CheckedDocument {
 
 fn export(doc: &CheckedDocument) -> Vec<csv::StringRecord> {
     let path = doc.input.with_extension("csv");
-    citmate::write_report(&doc.result.rows, &path, &doc.input, false).unwrap();
+    citemate::write_report(&doc.result.rows, &path, &doc.input, false).unwrap();
     assert_eq!(crate::job::version(&doc.input).unwrap(), doc.version);
     let bytes = std::fs::read(path).unwrap();
     assert!(bytes.starts_with(&[0xef, 0xbb, 0xbf]));
@@ -261,7 +261,7 @@ fn one_number_range_keeps_three_verdicts_and_one_visible_span() {
 
 #[test]
 fn mixed_formats_keep_the_primary_style_and_visible_family_separate() {
-    use citmate::FormatRule;
+    use citemate::FormatRule;
     for (body, primary, expected) in [
         (
             "作者研究（张三，2020），数字引用[2]。",
@@ -309,7 +309,7 @@ fn mixed_formats_keep_the_primary_style_and_visible_family_separate() {
 
 #[test]
 fn numeric_format_groups_follow_the_rule_and_preserve_each_number() {
-    use citmate::FormatRule;
+    use citemate::FormatRule;
     let mut doc = check(
         &[
             "研究[1, 2, 3]。另见[2, 3, 4]。还有[2]。",
@@ -447,12 +447,12 @@ fn ambiguous_and_near_year_candidates_have_distinct_limits() {
 fn journal_example_preserves_evidence_and_accounts_for_every_issue() {
     let path = test_frame::journal_example();
     let version = crate::job::version(&path).unwrap();
-    let plain = citmate::check_document(&path, &CheckOptions::default()).unwrap();
+    let plain = citemate::check_document(&path, &CheckOptions::default()).unwrap();
     let options = CheckOptions {
         csl: CslMode::parse("金融研究").unwrap(),
         ..Default::default()
     };
-    let result = citmate::check_document(&path, &options).unwrap();
+    let result = citemate::check_document(&path, &options).unwrap();
     for r in [&plain, &result] {
         let stats = r.stats();
         assert_eq!(

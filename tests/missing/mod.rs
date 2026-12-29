@@ -350,7 +350,7 @@ fn document_numbers_do_not_become_numeric_citations_or_report_hints() {
     assert!(!r
         .rows
         .iter()
-        .any(|row| row.engine_kind() == Some(citmate::AuditKind::PossibleMiss)));
+        .any(|row| row.engine_kind() == Some(citemate::AuditKind::PossibleMiss)));
 }
 
 #[test]
@@ -541,8 +541,8 @@ fn report_snippets(r: &CheckResult) -> Vec<(&str, Vec<usize>)> {
                 .lookup_sources
                 .iter()
                 .map(|s| match s {
-                    citmate::LookupSource::Reference(id) => *id,
-                    citmate::LookupSource::Field { .. } => panic!("查漏候选应指向文末条目"),
+                    citemate::LookupSource::Reference(id) => *id,
+                    citemate::LookupSource::Field { .. } => panic!("查漏候选应指向文末条目"),
                 })
                 .collect();
             (row.raw_text.as_str(), ids)

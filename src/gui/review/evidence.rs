@@ -1,6 +1,6 @@
 //! 确定的局部标点可复制建议。作者和年份只对照，不推断事实。
 use super::*;
-use citmate::FormatRule;
+use citemate::FormatRule;
 use identity::InitialIssue;
 
 fn final_period(r: &Issue) -> Option<String> {
@@ -237,7 +237,7 @@ fn number_span(text: &str, number: i32) -> Option<(usize, usize)> {
 fn excerpt_mark(
     res: &CheckResult,
     r: &Issue,
-    cite: &citmate::Citation,
+    cite: &citemate::Citation,
     range: (usize, usize),
 ) -> Option<(usize, usize)> {
     if !matches!(r.evidence.kind, Some(AuditKind::Citation(_))) {
@@ -271,7 +271,7 @@ fn excerpt_mark(
 
 // 清单先给下一步，完整理由仍在“依据与上下文”。候选仅作对照。
 pub(super) fn guidance(res: &CheckResult, r: &Issue, paired: bool) -> Option<String> {
-    use citmate::{CandidateEvidence, CandidateHint};
+    use citemate::{CandidateEvidence, CandidateHint};
     let row = &res.rows[r.row_index];
     let action = match row.kind()? {
         AuditKind::Reference(ReferenceStatus::Uncited) if paired => {
@@ -696,7 +696,7 @@ mod tests {
         let mut seen = Vec::new();
         for issue in &list.issues {
             let row = &r.rows[issue.row_index];
-            if row.kind() != Some(AuditKind::Citation(citmate::CitationStatus::Missing)) {
+            if row.kind() != Some(AuditKind::Citation(citemate::CitationStatus::Missing)) {
                 continue;
             }
             let cite = &r.citations[row.citation_id.unwrap() - 1];

@@ -10,7 +10,7 @@
 
 `styles.zip` 收录上述两库中可核查的 2,595 份独立样式原文。按来源、引文格式与宏序列排序，以 1 MiB 为未压缩上限分块，分别用 Zstandard 19 级压缩。`styles.json` 存放样式键到块号、偏移与长度的映射。排版时只解压目标所在块。打包后逐一核对原文及语言映射。选用从属期刊时，根据目录定位父样式，并从 `languages.json` 读取从属样式指定的语言。缺少文末布局时，界面提示人工复核。
 
-`processor.zip` 含 [citeproc-js](https://github.com/Juris-M/citeproc-js/tree/73bc1b44bc7d54d0bfec4e070fd27f5efe024ff9) 2.4.63（© 2009–2019 Frank Bennett）的原始 `citeproc_commonjs.js`、包信息、LICENSE 和 CPAL 1.0、AGPL 3.0 两份许可文本。CitMate 选用 [CPAL 1.0](LICENSE-citeproc-js.txt)，署名可在「关于引文助手 → 许可与致谢 → citeproc-js」中查阅。启动展示要求见[项目许可说明](../../README.md#许可与署名)。另含 [Citation Style Language 项目](https://citationstyles.org/)的 [63 份语言文件](https://github.com/citation-style-language/locales/tree/3d449eb4123edceeb380795f1e6137e6026801da)，沿用 CC BY-SA 3.0。应用在本机通过 QuickJS 加载这些资源，用户无需安装排版工具。
+`processor.zip` 含 [citeproc-js](https://github.com/Juris-M/citeproc-js/tree/73bc1b44bc7d54d0bfec4e070fd27f5efe024ff9) 2.4.63（© 2009–2019 Frank Bennett）的原始 `citeproc_commonjs.js`、包信息、LICENSE 和 CPAL 1.0、AGPL 3.0 两份许可文本。CiteMate 选用 [CPAL 1.0](LICENSE-citeproc-js.txt)，署名可在「关于引文助手 → 许可与致谢 → citeproc-js」中查阅。启动展示要求见[项目许可说明](../../README.md#许可与署名)。另含 [Citation Style Language 项目](https://citationstyles.org/)的 [63 份语言文件](https://github.com/citation-style-language/locales/tree/3d449eb4123edceeb380795f1e6137e6026801da)，沿用 CC BY-SA 3.0。应用在本机通过 QuickJS 加载这些资源，用户无需安装排版工具。
 
 ## 开发时更新
 

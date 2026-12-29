@@ -1,6 +1,6 @@
 //! 原文和排版结果按字符比对。复制只包含期刊写法，排除界面上的差异底色。
 use super::*;
-use citmate::{BibliographicRecord, FormattedReference};
+use citemate::{BibliographicRecord, FormattedReference};
 use similar::{ChangeTag, TextDiff};
 use std::ops::Range;
 use std::time::{Duration, Instant};
@@ -257,7 +257,7 @@ pub(super) fn suggestion(
             if b.raw == entry.text {
                 ui.small("文字与原文一致");
             }
-            if b.kind == citmate::ReferenceKind::Journal {
+            if b.kind == citemate::ReferenceKind::Journal {
                 let missing: Vec<_> = [("卷", &b.volume), ("期", &b.issue), ("页码", &b.pages)]
                     .into_iter()
                     .filter_map(|(name, v)| v.is_none().then_some(name))
@@ -276,7 +276,7 @@ pub(super) fn suggestion(
     }
 }
 
-pub(in crate::gui) fn compare_edit(ui: &mut egui::Ui, edit: &citmate::Replacement) {
+pub(in crate::gui) fn compare_edit(ui: &mut egui::Ui, edit: &citemate::Replacement) {
     ui.label(
         egui::RichText::new(format!("{}　{}", edit.story, edit.paragraph_id))
             .color(palette(ui).text_dim),

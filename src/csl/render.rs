@@ -200,7 +200,7 @@ impl Processor {
         let mut required = HashSet::new();
         if prints_doi {
             // 只用另一次排版判断缺少编号的条目会走哪条样式分支。探测文字不进入建议。
-            const MARKER: &str = "citmatedoiprobe";
+            const MARKER: &str = "citematedoiprobe";
             items.retain(|item| item.get("DOI").is_none());
             if !items.is_empty() {
                 for item in &mut items {
@@ -484,7 +484,7 @@ mod tests {
         assert_eq!(missing, HashSet::from(["2".to_owned()]));
         assert_eq!(entries.len(), 4);
         for e in entries {
-            assert!(!e.html.contains("citmatedoiprobe"));
+            assert!(!e.html.contains("citematedoiprobe"));
             assert!(!e.html.contains("10.1234/book"));
             assert_eq!(
                 e.html.contains("https://doi.org/10.1234/paper"),

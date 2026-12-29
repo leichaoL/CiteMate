@@ -24,8 +24,8 @@ pub(super) fn problem(res: &CheckResult, r: &Issue) -> String {
         let cite = &res.citations[id - 1];
         if let Some(n) = cite.number {
             let label = match cite.format() {
-                citmate::CitationFormat::NumericBracket => format!("[{n}]"),
-                citmate::CitationFormat::NumericParen => format!("({n})"),
+                citemate::CitationFormat::NumericBracket => format!("[{n}]"),
+                citemate::CitationFormat::NumericParen => format!("({n})"),
                 _ => n.to_string(),
             };
             match status {
@@ -41,7 +41,7 @@ pub(super) fn problem(res: &CheckResult, r: &Issue) -> String {
     issue_label(r).to_owned()
 }
 
-fn reference_preview(entry: &citmate::ReferenceEntry) -> String {
+fn reference_preview(entry: &citemate::ReferenceEntry) -> String {
     if let Some(year) = entry.year.as_deref() {
         if let Some((start, _)) = entry.text.split_once(year) {
             let authors = start.trim_end_matches(['，', ',', ' ', '（', '(', '．', '.']);
@@ -420,7 +420,7 @@ fn year_difference_summarizes_a_candidate_without_changing_the_missing_state() {
         ..Default::default()
     };
     assert_eq!(issue_label(&row), "缺失条目");
-    use citmate::{
+    use citemate::{
         CandidateDifference::Different, CandidateEvidence, CandidateHint, ComparedField,
     };
     row.reason = "用另一种措辞解释".into();
@@ -433,7 +433,7 @@ fn year_difference_summarizes_a_candidate_without_changing_the_missing_state() {
         )],
     )]));
     assert_eq!(issue_label(&row), "作者不同");
-    use citmate::CandidateDifference::{
+    use citemate::CandidateDifference::{
         AdditionalAuthors, DifferentInitials, EtAlCount, UnconfirmedInitials,
     };
     let fourth = Different(ComparedField::LaterAuthor(4), "west".into(), "lee".into());

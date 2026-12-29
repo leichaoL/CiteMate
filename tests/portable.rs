@@ -13,7 +13,7 @@ fn portable_cli_reads_only_the_catalog_beside_the_executable() -> std::io::Resul
     let bin = root.path().join("随身 目录");
     fs::create_dir(&bin)?;
     let exe = bin.join("引文助手.exe");
-    fs::copy(env!("CARGO_BIN_EXE_citmate"), &exe)?;
+    fs::copy(env!("CARGO_BIN_EXE_citemate"), &exe)?;
     let data = bin.join("CitMateData");
     let other = bin.join("data/csl/upstream");
     fs::create_dir_all(&other)?;

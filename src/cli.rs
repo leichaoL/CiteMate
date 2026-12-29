@@ -1,7 +1,7 @@
 //! 命令行核查入口。
 
 use crate::job::{Destination, Job, JobMessage, Outputs};
-use citmate::{csl_catalog, default_report_path, CheckOptions, CslMode, APP_NAME};
+use citemate::{csl_catalog, default_report_path, CheckOptions, CslMode, APP_NAME};
 use std::path::{Path, PathBuf};
 
 fn report_destination(input: &Path, requested: Option<PathBuf>) -> Destination {
@@ -55,9 +55,9 @@ pub(crate) fn run_cli(arguments: &[String]) -> Result<i32, String> {
         if flag != "--zotero" || input.starts_with("--") {
             return Err("请在 --zotero 后指定 DOCX 文稿。".into());
         }
-        let result = citmate::check_document(Path::new(input), &CheckOptions::default())
+        let result = citemate::check_document(Path::new(input), &CheckOptions::default())
             .map_err(|e| format!("{e:#}"))?;
-        let report = citmate::zotero::verify(&result).map_err(|e| format!("{e:#}"))?;
+        let report = citemate::zotero::verify(&result).map_err(|e| format!("{e:#}"))?;
         serde_json::to_writer(std::io::stdout().lock(), &report).map_err(|e| e.to_string())?;
         return Ok(0);
     }
@@ -99,10 +99,10 @@ pub(crate) fn run_cli(arguments: &[String]) -> Result<i32, String> {
     if comments && highlight.is_none() {
         return Err("请配合 --highlight-docx <批注副本.docx> 使用 --comments。".into());
     }
-    let mut review = citmate::ReviewOptions::from(comments);
+    let mut review = citemate::ReviewOptions::from(comments);
     review.issues_only = arguments.iter().any(|a| a == "--issues-only");
     if let Some(i) = arguments.iter().position(|s| s == "--comment-scope") {
-        use citmate::CommentScope;
+        use citemate::CommentScope;
         review.comments = match arguments.get(i + 1).map(String::as_str) {
             Some("links") => CommentScope::Links,
             Some("format") => CommentScope::Format,
@@ -110,7 +110,7 @@ pub(crate) fn run_cli(arguments: &[String]) -> Result<i32, String> {
             _ => return Err("批注范围可选 all、links、format".into()),
         };
     }
-    if (review.issues_only || review.comments != citmate::CommentScope::Off) && highlight.is_none()
+    if (review.issues_only || review.comments != citemate::CommentScope::Off) && highlight.is_none()
     {
         return Err("请指定 --highlight-docx 输出副本".into());
     }
@@ -213,7 +213,7 @@ mod tests {
     fn missing_output_value_is_reported_before_check_or_default_export() {
         for flag in ["--report", "--highlight-docx"] {
             for value in [None, Some(""), Some("  "), Some("--no-csv")] {
-                let args = ["citmate.exe", "--check", "sample.docx", flag]
+                let args = ["citemate.exe", "--check", "sample.docx", flag]
                     .into_iter()
                     .chain(value)
                     .map(str::to_owned)
@@ -228,7 +228,7 @@ mod tests {
 
     #[test]
     fn removed_network_flag_returns_local_only_message() {
-        let arguments = vec!["citmate.exe", "--check", "sample.docx", "--network"]
+        let arguments = vec!["citemate.exe", "--check", "sample.docx", "--network"]
             .into_iter()
             .map(str::to_owned)
             .collect::<Vec<_>>();

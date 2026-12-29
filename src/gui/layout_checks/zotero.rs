@@ -1,6 +1,6 @@
 use super::*;
 use crate::gui::zotero::{Panel, TestRequest};
-use citmate::zotero::{Evidence, Fields, Report, Row, Status};
+use citemate::zotero::{Evidence, Fields, Report, Row, Status};
 
 fn sample() -> Arc<CheckedDocument> {
     let doc = replacement_document(concat!(

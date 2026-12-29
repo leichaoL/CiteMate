@@ -25,7 +25,7 @@ impl Target {
             ..Self::default()
         }
     }
-    pub(super) fn citation(c: &citmate::Citation) -> Self {
+    pub(super) fn citation(c: &citemate::Citation) -> Self {
         match c.span {
             Some(span) => Self::paragraph_span(&c.paragraph, span),
             None => Self {
@@ -34,7 +34,7 @@ impl Target {
             },
         }
     }
-    pub(super) fn paragraph_span(p: &citmate::Paragraph, (a, b): (usize, usize)) -> Self {
+    pub(super) fn paragraph_span(p: &citemate::Paragraph, (a, b): (usize, usize)) -> Self {
         Self {
             text: p.text[a..b].into(),
             context: p.text.clone(),
@@ -42,7 +42,7 @@ impl Target {
             story: Self::story(p),
         }
     }
-    fn story(p: &citmate::Paragraph) -> i32 {
+    fn story(p: &citemate::Paragraph) -> i32 {
         if p.story == "文本框" || p.location.starts_with("表格 文本框") {
             return TEXT_FRAME_STORY;
         }
@@ -242,7 +242,7 @@ mod tests {
     fn word_locates_full_text_across_stories_and_rejects_identical_contexts() {
         let file = PathBuf::from(std::env::var_os("WRC_WORD_TEST").unwrap());
         let stamp = crate::job::version(&file).unwrap();
-        let doc = citmate::check_document(&file, &CheckOptions::default()).unwrap();
+        let doc = citemate::check_document(&file, &CheckOptions::default()).unwrap();
         let target = |text: &str| {
             let p = doc.body.iter().find(|p| p.text.contains(text)).unwrap();
             let start = p.text.rfind(text).unwrap();
@@ -275,7 +275,7 @@ mod tests {
     fn word_selects_duplicate_using_context_and_reads_selection() {
         let file = PathBuf::from(std::env::var_os("WRC_WORD_TEST").unwrap());
         let before = std::fs::read(&file).unwrap();
-        let doc = citmate::check_document(&file, &CheckOptions::default()).unwrap();
+        let doc = citemate::check_document(&file, &CheckOptions::default()).unwrap();
         assert_eq!(doc.citations.len(), 2);
         let t = Target::citation(&doc.citations[1]);
         assert!(t.context.starts_with("第二段"));

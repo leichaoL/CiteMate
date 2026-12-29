@@ -15,7 +15,7 @@ fn records() -> Arc<CheckedDocument> {
         citation_style: CitationStyle::Numeric,
         ..Default::default()
     };
-    let result = citmate::check_document(&input, &options).unwrap();
+    let result = citemate::check_document(&input, &options).unwrap();
     assert_eq!(result.references.len(), 150);
     Arc::new(CheckedDocument {
         result,

@@ -6,7 +6,7 @@ use super::{
 
 #[test]
 fn superscript_digits_inside_a_number_do_not_cite_another_entry() {
-    use citmate::{CitationStyle, CslMode, NumericDelimiter};
+    use citemate::{CitationStyle, CslMode, NumericDelimiter};
     let raised = |n: &str| {
         format!(
             r#"</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>{n}</w:t></w:r><w:r><w:t>"#
@@ -96,7 +96,7 @@ fn long_bracket_range_needs_a_complete_numbered_bibliography() {
     assert!(hole.citations.is_empty());
     let double = check((1..=157).chain([50]).collect());
     let c = &double.citations[26];
-    assert_eq!(c.status, citmate::CitationStatus::Ambiguous);
+    assert_eq!(c.status, citemate::CitationStatus::Ambiguous);
     assert_eq!(c.candidate_reference_ids, [50, 158]);
     assert!(double.references[49].used_by.is_empty());
     assert!(double.references[157].used_by.is_empty());
@@ -148,7 +148,7 @@ fn explanatory_notes_require_a_single_printed_number_and_an_explicit_cue() {
             "Use [an explanation; see 3].",
         ]),
         &CheckOptions {
-            csl: citmate::CslMode::parse("ieee").unwrap(),
+            csl: citemate::CslMode::parse("ieee").unwrap(),
             ..Default::default()
         },
     )
@@ -165,7 +165,7 @@ fn explanatory_notes_require_a_single_printed_number_and_an_explicit_cue() {
 
 #[test]
 fn explanatory_notes_do_not_link_a_raised_digit_or_resolve_duplicate_numbers() {
-    use citmate::{CitationStatus, CitationStyle, NumericDelimiter};
+    use citemate::{CitationStatus, CitationStyle, NumericDelimiter};
     let mut xml = paragraph(
         r#"Local [a greedy choice; see 2</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>4</w:t></w:r><w:r><w:t>]."#,
     );
@@ -194,7 +194,7 @@ fn explanatory_notes_do_not_link_a_raised_digit_or_resolve_duplicate_numbers() {
 
 #[test]
 fn explanatory_notes_keep_independent_superscripts_before_the_cue_and_after_the_bracket() {
-    use citmate::{CitationStyle, NumericDelimiter};
+    use citemate::{CitationStyle, NumericDelimiter};
     let raised = r#"</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>2</w:t></w:r><w:r><w:t>"#;
     let text = format!("[Earlier work{raised}; see p. 1{raised}]. Other work{raised}.");
     let r = check_fixture(
@@ -226,7 +226,7 @@ fn bracket_locators_and_see_notes_neither_cite_pages_nor_suggest_removing_them()
             "Ignore [p. 1], [see 2016], [1 p. 2, 3] and [3 p. 1 text].",
             r#"Page [1 p. </w:t></w:r><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>2</w:t></w:r><w:r><w:t>]."#,
         ]),
-        &CheckOptions { csl: citmate::CslMode::parse("ieee").unwrap(), ..Default::default() },
+        &CheckOptions { csl: citemate::CslMode::parse("ieee").unwrap(), ..Default::default() },
     ).0;
     assert_eq!(r.references[0].used_by, [1, 3, 4, 6]);
     assert!(r.references[1].used_by.is_empty());
@@ -307,8 +307,8 @@ fn internal_labels_and_counts_do_not_cite_the_bibliography() {
     for options in [
         CheckOptions::default(),
         CheckOptions {
-            citation_style: citmate::CitationStyle::Numeric,
-            numeric_delimiter: citmate::NumericDelimiter::Both,
+            citation_style: citemate::CitationStyle::Numeric,
+            numeric_delimiter: citemate::NumericDelimiter::Both,
             ..Default::default()
         },
     ] {
@@ -353,8 +353,8 @@ fn enumerated_bracket_numbers_require_a_citation_cue() {
     for options in [
         CheckOptions::default(),
         CheckOptions {
-            citation_style: citmate::CitationStyle::Numeric,
-            numeric_delimiter: citmate::NumericDelimiter::Both,
+            citation_style: citemate::CitationStyle::Numeric,
+            numeric_delimiter: citemate::NumericDelimiter::Both,
             ..Default::default()
         },
     ] {
@@ -412,8 +412,8 @@ fn enumerated_bracket_numbers_keep_ambiguous_and_missing_items_separate() {
     .map(paragraph)
     .concat();
     let options = CheckOptions {
-        citation_style: citmate::CitationStyle::Numeric,
-        numeric_delimiter: citmate::NumericDelimiter::Both,
+        citation_style: citemate::CitationStyle::Numeric,
+        numeric_delimiter: citemate::NumericDelimiter::Both,
         ..Default::default()
     };
     let (r, _) = check_fixture(&mini_docx(&format!("{body}{refs}")), &options);
@@ -519,8 +519,8 @@ fn citations_keep_their_spans_next_to_label_like_words() {
         "见图[3]，文献[3]。格式（2）与表（1）。",
     ];
     let opt = CheckOptions {
-        citation_style: citmate::CitationStyle::Numeric,
-        numeric_delimiter: citmate::NumericDelimiter::Both,
+        citation_style: citemate::CitationStyle::Numeric,
+        numeric_delimiter: citemate::NumericDelimiter::Both,
         ..Default::default()
     };
     let (r, highlighted) = check_highlight(body, &opt);

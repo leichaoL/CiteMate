@@ -14,7 +14,7 @@ $prefixes = [ordered]@{
     rustup = $(if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' })
     temp = $env:TEMP
     tmp = $env:TMP
-    citmate = $root
+    citemate = $root
     build = [IO.Path]::GetFullPath($TargetDir, $root)
 }
 $paths = [ordered]@{}
@@ -37,13 +37,13 @@ if ($PSCmdlet.ParameterSetName -eq 'Build') {
     Push-Location -LiteralPath $root
     try {
         $env:CL = "$oldCl /experimental:deterministic $($argsCl -join ' ')"
-        & cargo build --locked --release --bin citmate --target-dir $TargetDir --config $config
+        & cargo build --locked --release --bin citemate --target-dir $TargetDir --config $config
         if ($LASTEXITCODE) { throw '发布构建失败。' }
     } finally {
         $env:CL = $oldCl
         Pop-Location
     }
-    $Inspect = Join-Path $prefixes.build 'release\citmate.exe'
+    $Inspect = Join-Path $prefixes.build 'release\citemate.exe'
 }
 
 $file = Get-Item -LiteralPath $Inspect

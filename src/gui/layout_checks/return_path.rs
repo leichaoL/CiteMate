@@ -119,7 +119,7 @@ fn filtered_and_marked_review_exports_the_full_csv_and_returns_to_the_same_place
     let doc = Arc::clone(&w.app.session.result.as_ref().unwrap().document);
     let original = fs::read(&doc.input).unwrap();
     let expected = doc.input.with_extension("完整对照.csv");
-    citmate::write_report(&doc.result.rows, &expected, &doc.input, false).unwrap();
+    citemate::write_report(&doc.result.rows, &expected, &doc.input, false).unwrap();
     let before = counter(&w);
     w.key(Modifiers::NONE, Key::Space);
     let position = counter(&w);

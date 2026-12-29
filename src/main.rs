@@ -15,7 +15,7 @@ fn main() -> eframe::Result {
             .map_err(|e| eframe::Error::AppCreation(Box::new(e)))?;
     }
     #[cfg(windows)]
-    if let Some(warning) = citmate::csl_update::initialize() {
+    if let Some(warning) = citemate::csl_update::initialize() {
         eprintln!("{warning}");
     }
     let arguments: Vec<String> = std::env::args().collect();

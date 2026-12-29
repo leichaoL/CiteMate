@@ -1,6 +1,6 @@
 //! 同一句在缺项、异年、重排和同年多篇时仍须保留原始署名。
 use super::author_lists::check;
-use citmate::CitationStatus::{Ambiguous, Matched, Missing};
+use citemate::CitationStatus::{Ambiguous, Matched, Missing};
 
 fn competition(lead: &str, name: &str, key: &str, entry: &str, short: &str, solo: &str) {
     let prior = entry.replace("2021", "2020");

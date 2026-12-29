@@ -1,7 +1,7 @@
 //! 用展开名核对副本，避免前缀同名却指向错误的命名空间。
 
 use super::*;
-use citmate::{write_review_docx, HighlightPalette};
+use citemate::{write_review_docx, HighlightPalette};
 use roxmltree::Document;
 
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -560,7 +560,7 @@ fn split_instruction_keeps_damaged_csl_and_ordinary_field_notices() {
         let pending: Vec<_> = result
             .rows
             .iter()
-            .filter(|r| r.kind() == Some(citmate::AuditKind::FieldPending))
+            .filter(|r| r.kind() == Some(citemate::AuditKind::FieldPending))
             .map(|r| r.message.clone())
             .collect();
         assert_eq!(pending.len(), 1);

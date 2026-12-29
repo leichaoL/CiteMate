@@ -2,7 +2,7 @@ use std::process::Command;
 
 #[test]
 fn cli_finds_chinese_and_international_styles_without_a_document() {
-    let exe = env!("CARGO_BIN_EXE_citmate");
+    let exe = env!("CARGO_BIN_EXE_citemate");
     for (query, key) in [
         ("金融研究", "zh:金融研究"),
         ("0022-1082", "intl:journal-of-finance"),

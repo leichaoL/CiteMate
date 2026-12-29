@@ -2,7 +2,7 @@
 use super::*;
 use crate::job::Job;
 use anyhow::{ensure, Context, Result};
-use citmate::corrections::{Corrections, Edit, ReferenceMemory, Rule};
+use citemate::corrections::{Corrections, Edit, ReferenceMemory, Rule};
 use serde::{Deserialize, Serialize};
 
 use std::collections::BTreeMap;

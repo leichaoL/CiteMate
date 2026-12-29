@@ -3,7 +3,7 @@ use super::{
     check_document, check_fixture, highlighted_part_xml, mini_docx, paragraph, word_field,
     CheckOptions, CheckResult, MENDELEY, ZOTERO,
 };
-use citmate::{
+use citemate::{
     write_review_docx, AuditKind, CommentScope, CslMode, HighlightPalette, ReviewOptions,
 };
 use std::path::Path;

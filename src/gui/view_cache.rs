@@ -1,5 +1,5 @@
 use super::{AuditRow, DetailFilter};
-use citmate::{CheckResult, RowCategory, SummaryStats};
+use citemate::{CheckResult, RowCategory, SummaryStats};
 use eframe::egui;
 
 /// Precomputed text used by the results-page table and search box.

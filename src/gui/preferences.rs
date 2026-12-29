@@ -115,7 +115,7 @@ impl ReferenceCheckerApp {
         self.recent_styles = pref.recent_styles;
         if let Some(s) = pref.target {
             if s.starts_with("zh:") || s.starts_with("intl:") {
-                let style = citmate::csl_catalog()
+                let style = citemate::csl_catalog()
                     .entries()
                     .iter()
                     .find(|style| style.key == s && style.available());
@@ -211,7 +211,7 @@ mod tests {
         app.reading = 18;
         app.history = Some(vec![]);
         app.remember_document(Path::new("样稿.docx"));
-        let mut corrections = citmate::corrections::Corrections::default();
+        let mut corrections = citemate::corrections::Corrections::default();
         corrections.reminders.push("样例".into());
         app.correction_store
             .save(app.preference_path.as_deref(), &corrections)?;

@@ -42,7 +42,7 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use citmate::{
+use citemate::{
     check_document, write_highlighted_docx, write_report, AuditRow, CheckOptions, CheckResult,
     RevisionView,
 };
@@ -145,7 +145,7 @@ fn check_fixture(bytes: &[u8], options: &CheckOptions) -> (CheckResult, PathBuf)
     // 并行测试可能读到同一时间戳，进程内再按序号区分文稿及其输出。
     static NEXT_FIXTURE: AtomicUsize = AtomicUsize::new(0);
     let sequence = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join("citmate_fixtures");
+    let dir = std::env::temp_dir().join("citemate_fixtures");
     std::fs::create_dir_all(&dir).unwrap();
     let unique = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -174,7 +174,7 @@ fn count_status(rows: &[AuditRow], category: &str, status: &str) -> usize {
 
 #[test]
 fn citation_paragraph_can_be_borrowed_or_edited_locally() {
-    use citmate::Paragraph;
+    use citemate::Paragraph;
     use std::sync::Arc;
 
     let sentence = "First [1], then [1].";
@@ -218,7 +218,7 @@ fn preview_reads_visible_opening_without_changing_the_document() {
         (RevisionView::Original, "原题"),
         (RevisionView::Final, "新题"),
     ] {
-        let lines = citmate::preview_document(&path, view).unwrap();
+        let lines = citemate::preview_document(&path, view).unwrap();
         assert_eq!(lines[0], first);
         assert_eq!(lines[1], "研究表明（张三，2022）。");
         assert!(lines[2].ends_with('…'));
@@ -330,7 +330,7 @@ fn fixture_et_al_preserves_ambiguity_without_unique_evidence() {
         let citation = &result.citations[0];
         assert_eq!(
             citation.status,
-            citmate::CitationStatus::Ambiguous,
+            citemate::CitationStatus::Ambiguous,
             "{body}"
         );
         assert_eq!(citation.candidate_reference_ids, [1, 2]);
@@ -609,7 +609,7 @@ fn fixture_recommendation_reads_extra_number_forms_as_evidence_only() {
         (paragraph("No citation."),"未识别"),
     ] {
         let body = raw+&paragraph("References")+&paragraph("1. Alpha.");
-        let (r,_) = check_fixture(&mini_docx(&body), &CheckOptions{csl:citmate::CslMode::Recommend,..Default::default()});
+        let (r,_) = check_fixture(&mini_docx(&body), &CheckOptions{csl:citemate::CslMode::Recommend,..Default::default()});
         assert!(r.citations.is_empty());
         assert!(r.references[0].used_by.is_empty());
         assert!(r.csl_summary().unwrap().contains(expected));
@@ -625,7 +625,7 @@ fn fixture_recommendation_retains_ties_and_original_matches() {
     let r = check_document(
         &path,
         &CheckOptions {
-            csl: citmate::CslMode::Recommend,
+            csl: citemate::CslMode::Recommend,
             ..Default::default()
         },
     )
@@ -654,12 +654,12 @@ fn fixture_recommendation_ranks_all_chinese_styles_and_retains_ties() {
     let (r, _) = check_fixture(
         &mini_docx(&body),
         &CheckOptions {
-            csl: citmate::CslMode::Recommend,
+            csl: citemate::CslMode::Recommend,
             ..Default::default()
         },
     );
     let rank = r.csl_ranking.as_ref().unwrap();
-    let library = citmate::csl_catalog();
+    let library = citemate::csl_catalog();
     let management = library.resolve("管理世界").unwrap();
     let finance = library.resolve("金融研究").unwrap();
     assert_eq!(rank.score(management), Some(1));
@@ -687,7 +687,7 @@ fn fixture_csl_dependent_file_resolves_local_parent_and_preserves_journal_title(
     let result = check_document(
         &path,
         &CheckOptions {
-            csl: citmate::CslMode::File(csl),
+            csl: citemate::CslMode::File(csl),
             ..Default::default()
         },
     )
@@ -710,7 +710,7 @@ fn fixture_recommendation_scores_number_groups_once() {
     let (r, _) = check_fixture(
         &mini_docx(&body),
         &CheckOptions {
-            csl: citmate::CslMode::Recommend,
+            csl: citemate::CslMode::Recommend,
             ..Default::default()
         },
     );
@@ -725,7 +725,7 @@ fn fixture_csl_numeric_layout_reports_once_without_losing_links() {
         .map(paragraph)
         .concat();
     let opt = CheckOptions {
-        csl: citmate::CslMode::parse("gb-numeric").unwrap(),
+        csl: citemate::CslMode::parse("gb-numeric").unwrap(),
         ..Default::default()
     };
     let (r, path) = check_fixture(&mini_docx(&body), &opt);
@@ -757,7 +757,7 @@ fn fixture_chinese_library_switches_layout_per_citation_and_keeps_visible_links(
     let (r, _) = check_fixture(
         &mini_docx(&text),
         &CheckOptions {
-            csl: citmate::CslMode::parse("zh:经济研究").unwrap(),
+            csl: citemate::CslMode::parse("zh:经济研究").unwrap(),
             ..Default::default()
         },
     );
@@ -773,7 +773,7 @@ fn fixture_chinese_library_switches_layout_per_citation_and_keeps_visible_links(
     let (r, _) = check_fixture(
         &mini_docx(&bad),
         &CheckOptions {
-            csl: citmate::CslMode::parse("经济研究").unwrap(),
+            csl: citemate::CslMode::parse("经济研究").unwrap(),
             ..Default::default()
         },
     );
@@ -796,7 +796,7 @@ fn fixture_chinese_catalog_and_manual_csl_m_import_respect_name_overrides() {
     let (r, p) = check_fixture(
         &mini_docx(&data),
         &CheckOptions {
-            csl: citmate::CslMode::parse("金融研究").unwrap(),
+            csl: citemate::CslMode::parse("金融研究").unwrap(),
             ..Default::default()
         },
     );
@@ -811,7 +811,7 @@ fn fixture_chinese_catalog_and_manual_csl_m_import_respect_name_overrides() {
     let r = check_document(
         &p,
         &CheckOptions {
-            csl: citmate::CslMode::File(path),
+            csl: citemate::CslMode::File(path),
             ..Default::default()
         },
     )
@@ -832,7 +832,7 @@ fn fixture_csl_local_numeric_layout_adds_only_requested_form() {
         <citation><layout prefix="(" suffix=")" delimiter=", "><text variable="citation-number"/></layout></citation>
         </style>"#).unwrap();
     let options = CheckOptions {
-        csl: citmate::CslMode::File(csl),
+        csl: citemate::CslMode::File(csl),
         ..Default::default()
     };
     let r = check_document(&path, &options).unwrap();
@@ -854,7 +854,7 @@ fn fixture_csl_year_suffix_requires_evidence_and_retains_ambiguity() {
     let (r, _) = check_fixture(
         &mini_docx(&body),
         &CheckOptions {
-            csl: citmate::CslMode::parse("apa").unwrap(),
+            csl: citemate::CslMode::parse("apa").unwrap(),
             ..Default::default()
         },
     );
@@ -879,7 +879,7 @@ fn fixture_csl_author_rules_are_opt_in() {
     let r = check_document(
         &path,
         &CheckOptions {
-            csl: citmate::CslMode::parse("apa").unwrap(),
+            csl: citemate::CslMode::parse("apa").unwrap(),
             ..Default::default()
         },
     )
@@ -925,7 +925,7 @@ fn fixture_numeric_style_matching() {
     );
     let bytes = mini_docx(&body);
     let options = CheckOptions {
-        citation_style: citmate::CitationStyle::Numeric,
+        citation_style: citemate::CitationStyle::Numeric,
         ..CheckOptions::default()
     };
     let (result, _path) = check_fixture(&bytes, &options);
@@ -947,8 +947,8 @@ fn fixture_reference_number_variants() {
             paragraph(&format!("{label}张三. 标题[J]. 期刊, 2020."))
         );
         for style in [
-            citmate::CitationStyle::Auto,
-            citmate::CitationStyle::Numeric,
+            citemate::CitationStyle::Auto,
+            citemate::CitationStyle::Numeric,
         ] {
             let options = CheckOptions {
                 citation_style: style,
@@ -992,8 +992,8 @@ fn fixture_word_automatic_reference_numbers() {
     .concat();
     let bytes = numbered_docx(&body);
     for style in [
-        citmate::CitationStyle::Auto,
-        citmate::CitationStyle::Numeric,
+        citemate::CitationStyle::Auto,
+        citemate::CitationStyle::Numeric,
     ] {
         let (result, _) = check_fixture(
             &bytes,
@@ -1061,7 +1061,7 @@ fn fixture_auto_detects_mixed_citation_formats_and_ignores_formula_like_numbers(
     assert!(result
         .citations
         .iter()
-        .all(|citation| citation.status == citmate::CitationStatus::Matched));
+        .all(|citation| citation.status == citemate::CitationStatus::Matched));
     assert!(result.references.iter().all(|reference| {
         reference.number.is_some() && reference.year.is_some() && !reference.authors.is_empty()
     }));
@@ -1072,7 +1072,7 @@ fn fixture_auto_detects_mixed_citation_formats_and_ignores_formula_like_numbers(
     );
     assert_eq!(
         result.citation_style,
-        citmate::CitationStyle::Numeric,
+        citemate::CitationStyle::Numeric,
         "方括号数字应推断为数字编号主格式"
     );
     assert_eq!(
@@ -1133,7 +1133,7 @@ fn fixture_tied_formats_preserve_matches_and_count_separate_diagnostics() {
     .concat();
     let (result, _) = check_fixture(&mini_docx(&body), &CheckOptions::default());
     let stats = result.stats();
-    assert_eq!(result.citation_style, citmate::CitationStyle::Auto);
+    assert_eq!(result.citation_style, citemate::CitationStyle::Auto);
     assert_eq!((stats.matched, stats.cited, stats.missing), (2, 2, 0));
     assert_eq!(count_status(&result.rows, "诊断", "主格式不确定"), 2);
     assert_eq!(stats.needs_review, 3);
@@ -1177,7 +1177,7 @@ fn fixture_auto_infers_main_format_before_reporting_deviation() {
         paragraph("[3] 王五：《第三篇》，《示例期刊》2018年第3期。"),
     );
     let (result, _path) = check_fixture(&mini_docx(&body), &CheckOptions::default());
-    assert_eq!(result.citation_style, citmate::CitationStyle::AuthorYear);
+    assert_eq!(result.citation_style, citemate::CitationStyle::AuthorYear);
     assert_eq!(count_status(&result.rows, "诊断", "格式混用"), 1);
     assert_eq!(count_status(&result.rows, "诊断", "偏离主格式"), 1);
     assert_eq!(count_status(&result.rows, "诊断", "主格式不确定"), 0);
@@ -1263,10 +1263,10 @@ fn fixture_both_exports_protect_the_input_through_hard_links() {
     let docx = path.with_extension("alias.docx");
     std::fs::hard_link(&path, &csv).unwrap();
     std::fs::hard_link(&path, &docx).unwrap();
-    assert!(citmate::preflight_report_path(&csv, &path, true).is_err());
-    assert!(citmate::preflight_highlight_path(&docx, &path, true).is_err());
+    assert!(citemate::preflight_report_path(&csv, &path, true).is_err());
+    assert!(citemate::preflight_highlight_path(&docx, &path, true).is_err());
     assert!(write_report(&result.rows, &csv, &path, true).is_err());
-    assert!(citmate::write_highlighted_docx_with_palette_and_overwrite(
+    assert!(citemate::write_highlighted_docx_with_palette_and_overwrite(
         &path,
         &docx,
         &result.citations,
@@ -1551,7 +1551,7 @@ fn fixture_highlight_docx_marks_numeric_citations_and_split_runs() {
     );
     let bytes = mini_docx(&body);
     let options = CheckOptions {
-        citation_style: citmate::CitationStyle::Numeric,
+        citation_style: citemate::CitationStyle::Numeric,
         ..CheckOptions::default()
     };
     let (result, path) = check_fixture(&bytes, &options);
@@ -1904,7 +1904,7 @@ fn fixture_highlight_strips_narrative_connectors_and_stops_at_bracket() {
 #[test]
 #[ignore = "专项：需 CSL_DOMESTIC 指向中文社区源存档"]
 fn library_all_chinese_files_match_embedded_profiles() {
-    use citmate::{csl_catalog, CslMode};
+    use citemate::{csl_catalog, CslMode};
     let archive = std::fs::File::open(std::env::var_os("CSL_DOMESTIC").unwrap()).unwrap();
     let mut zip = zip::ZipArchive::new(archive).unwrap();
     let prefix = zip
@@ -1984,7 +1984,7 @@ fn library_all_chinese_files_match_embedded_profiles() {
 #[test]
 #[ignore = "专项：全库逐份只读核查同一文稿"]
 fn library_every_supported_entry_runs_offline_on_a_word_fixture() {
-    use citmate::{csl_catalog, CslMode};
+    use citemate::{csl_catalog, CslMode};
     let text = [
         "(Smith, 2020) [1]",
         "References",
@@ -2041,7 +2041,7 @@ fn library_eight_finance_journals_distinguish_correct_and_incorrect_chinese_cita
             let (r, _) = check_fixture(
                 &mini_docx(&body),
                 &CheckOptions {
-                    csl: citmate::CslMode::parse(journal).unwrap(),
+                    csl: citemate::CslMode::parse(journal).unwrap(),
                     ..Default::default()
                 },
             );

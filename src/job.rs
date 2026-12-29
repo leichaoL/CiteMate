@@ -4,7 +4,7 @@ use std::sync::{mpsc, Arc};
 use std::time::{Instant, SystemTime};
 
 use anyhow::{bail, ensure, Context, Result};
-use citmate::{
+use citemate::{
     check_with_corrections, corrections::Corrections, preflight_highlight_path, write_review_docx,
     CheckOptions, CheckResult, CheckTiming, HighlightPalette, HighlightSummary, ReportTarget,
     ReviewOptions,
@@ -47,7 +47,7 @@ pub(crate) struct JobTiming {
 
 #[derive(Default)]
 pub(crate) struct ReviewData {
-    pub suspects: Vec<citmate::MissingCitation>,
+    pub suspects: Vec<citemate::MissingCitation>,
     pub corrections: Corrections,
 }
 
@@ -243,7 +243,7 @@ impl CheckedDocument {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use citmate::RevisionView;
+    use citemate::RevisionView;
     use std::fs::{self, File};
     use std::io::Write;
 

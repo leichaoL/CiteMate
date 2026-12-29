@@ -30,7 +30,7 @@ impl PerfTracker {
 
         let path = std::env::var_os("WRC_PERF_LOG")
             .map(PathBuf::from)
-            .unwrap_or_else(|| dir.join(format!("citmate-perf-{}.csv", std::process::id())));
+            .unwrap_or_else(|| dir.join(format!("citemate-perf-{}.csv", std::process::id())));
         let existed = path.is_file();
         let writer = OpenOptions::new().create(true).append(true).open(&path)?;
         let mut tracker = Self {

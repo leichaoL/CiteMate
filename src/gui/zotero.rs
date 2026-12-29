@@ -1,6 +1,6 @@
 //! 结果页持有本次核验任务。文献和引文证据只在原复核位置显示。
 use super::{widgets::*, *};
-use citmate::zotero::{Evidence, Report, Row, Status};
+use citemate::zotero::{Evidence, Report, Row, Status};
 use std::sync::mpsc::{self, TryRecvError};
 
 type Reply = Result<Report, String>;
@@ -85,7 +85,7 @@ impl Panel {
         let doc = doc.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let result = citmate::zotero::verify_while(&doc.result, || active.strong_count() != 0)
+            let result = citemate::zotero::verify_while(&doc.result, || active.strong_count() != 0)
                 .map_err(|e| format!("{e:#}"));
             if tx.send(result).is_ok() {
                 ctx.request_repaint();

@@ -67,7 +67,7 @@ fn about_displays_offline_licenses_from_both_menus() {
             assert!(w.app.page_blocked());
             w.key(Modifiers::NONE, Key::F1);
             assert!(!w.app.show_help);
-            w.label(concat!("CitMate   ·   v", env!("CARGO_PKG_VERSION")));
+            w.label(concat!("CiteMate   ·   v", env!("CARGO_PKG_VERSION")));
             assert!(!w.shows("搜索组件") && !w.shows("citeproc-js"));
             w.click("许可与致谢");
             w.frame(vec![]);
@@ -441,7 +441,7 @@ fn cancelling_export_then_retrying_restores_all_rows_without_changing_review_pro
             .find(|p| p.extension() == Some(std::ffi::OsStr::new(ext)))
             .unwrap()
     };
-    let readback = citmate::check_document(output("docx"), &doc.options).unwrap();
+    let readback = citemate::check_document(output("docx"), &doc.options).unwrap();
     assert_eq!(readback.stats(), doc.result.stats());
     let bytes = fs::read(output("csv")).unwrap();
     assert!(bytes.starts_with(b"\xef\xbb\xbf"));
@@ -547,7 +547,7 @@ fn recheck_authors(draft: &str, edited: &str, theme: Theme, labels: [&str; 2]) {
     }
     let report = |doc: &CheckedDocument, name: &str| {
         let path = work.with_extension(name);
-        citmate::write_report(&doc.result.rows, &path, &work, false).unwrap();
+        citemate::write_report(&doc.result.rows, &path, &work, false).unwrap();
         fs::read(path).unwrap()
     };
     let pending = report(&first, "待复核.csv");

@@ -1,7 +1,7 @@
 //! 全文沿用核查时的段落和引文位置。查漏位置由核查任务提供，标记只用于本次复核。
 use crate::gui::*;
-use citmate::corrections::{Corrections, Origin, Rule, Site};
-use citmate::{MissingCitation, SummaryStats};
+use citemate::corrections::{Corrections, Origin, Rule, Site};
+use citemate::{MissingCitation, SummaryStats};
 use egui::{vec2, Align, Layout, Ui};
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -172,7 +172,7 @@ impl Reader {
             .collect();
         for c in &res.citations {
             let Some(span) = c.span else { continue };
-            let kind = match citmate::citation_color(c) {
+            let kind = match citemate::citation_color(c) {
                 "green" => Kind::Matched,
                 "yellow" => Kind::Pending,
                 "red" => Kind::Missing,
@@ -627,7 +627,7 @@ impl Reader {
 fn site_header(
     ui: &mut Ui,
     label: &str,
-    para: &citmate::Paragraph,
+    para: &citemate::Paragraph,
     span: (usize, usize),
     bridge: &mut word::Bridge,
     reading: u8,

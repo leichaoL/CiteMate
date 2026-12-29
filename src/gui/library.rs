@@ -1,7 +1,7 @@
 //! 样式目录按查询缓存结果。虚拟列表只绘制可见期刊，推荐页可直接按所选期刊核查。
 use super::widgets::{checkbox, dialog, heading, primary_action, search_input, CONTROL_HEIGHT};
 use super::*;
-use citmate::{csl_catalog, CslRanking, StyleEntry};
+use citemate::{csl_catalog, CslRanking, StyleEntry};
 
 fn other_styles(ui: &mut egui::Ui, current: &CslMode, action: &mut PickerAction) {
     ui.set_width(276.);
@@ -51,7 +51,7 @@ impl StylePicker {
             focus: true,
             ..Self::default()
         };
-        match citmate::portable::data_dir()
+        match citemate::portable::data_dir()
             .and_then(|dir| read_favorites(&dir.join("favorites.txt")))
         {
             Ok(f) => picker.favorites = f,
@@ -421,7 +421,7 @@ impl StylePicker {
                 ),
             );
             if let Some(s) = self.selected.filter(|_| favorite.clicked()) {
-                match citmate::portable::data_dir()
+                match citemate::portable::data_dir()
                     .and_then(|dir| record_favorite(&dir.join("favorites.txt"), &s.key, !saved))
                 {
                     Ok(()) => {

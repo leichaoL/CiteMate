@@ -7,7 +7,7 @@ mod tests;
 use super::*;
 use anyhow::{ensure, Result};
 use batch::Scope;
-use citmate::{replace_docx, Replacement};
+use citemate::{replace_docx, Replacement};
 use preview::Request;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

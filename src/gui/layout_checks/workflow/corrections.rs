@@ -1,6 +1,6 @@
 //! 只用虚构稿、临时偏好和内存输入。逐项核对重查后的正式结果。
 use super::*;
-use citmate::corrections::{Corrections, Rule, Site};
+use citemate::corrections::{Corrections, Rule, Site};
 const PAPER:&str="详见林远〔2019：17–19〕。\n另见林远〔2019：35–38〕。\n另见周宁〔2021：12〕。\n参考文献\n林远，2019，《春山》。";
 const CHECK: &str = "确认为引文";
 mod reference_memory;
@@ -211,7 +211,7 @@ fn corrections_page_clues_preserve_complete_author_after_cue() {
     let mut data = Corrections::default();
     data.rules
         .push(Rule::from_text("李云〔2018：20〕").unwrap());
-    let result = citmate::check_with_corrections(&path, &Default::default(), &mut data)
+    let result = citemate::check_with_corrections(&path, &Default::default(), &mut data)
         .unwrap()
         .0;
     let hints = data.suspects(&result);
@@ -236,7 +236,7 @@ fn corrections_page_clues_preserve_complete_author_after_cue() {
 fn corrections_missing_byline_review_only_for_enabled_rule() {
     let path=exercise_manuscript("资料来源详见刘云〔2018：23〕。\n读者可另见周宁〔2021：12〕。\n测量区间〔2018：2021〕。\n详见见周宁〔2021：12〕。\n参考文献\n刘云，2018，《社区访谈》。");
     let mut data = Corrections::default();
-    let original = citmate::check_document(&path, &Default::default()).unwrap();
+    let original = citemate::check_document(&path, &Default::default()).unwrap();
     assert_eq!(data.suspects(&original), original.missing_citations());
     let before = original.missing_citations();
     assert!(before
@@ -250,7 +250,7 @@ fn corrections_missing_byline_review_only_for_enabled_rule() {
     let numbered = exercise_manuscript(
         "参见文献[1]。\n读者可另见周宁〔2021：12〕。\n参考文献\n[1] 刘云，2018，《社区访谈》。",
     );
-    let numeric = citmate::check_with_corrections(
+    let numeric = citemate::check_with_corrections(
         &numbered,
         &CheckOptions {
             citation_style: CitationStyle::Numeric,
@@ -262,7 +262,7 @@ fn corrections_missing_byline_review_only_for_enabled_rule() {
     .0;
     assert_eq!(numeric.stats().matched, 1);
     assert_eq!(data.suspects(&numeric), numeric.missing_citations());
-    let mixed = citmate::check_with_corrections(&numbered, &Default::default(), &mut data)
+    let mixed = citemate::check_with_corrections(&numbered, &Default::default(), &mut data)
         .unwrap()
         .0;
     assert_eq!(mixed.citation_style, CitationStyle::Numeric);
@@ -270,7 +270,7 @@ fn corrections_missing_byline_review_only_for_enabled_rule() {
     assert_eq!(pending.len(), 1);
     assert_eq!(Site::from(&pending[0]).text(&mixed), "周宁〔2021：12〕");
     assert_eq!((mixed.stats().matched, mixed.citations.len()), (1, 1));
-    let result = citmate::check_with_corrections(&path, &Default::default(), &mut data)
+    let result = citemate::check_with_corrections(&path, &Default::default(), &mut data)
         .unwrap()
         .0;
     let hints = data.suspects(&result);
@@ -280,14 +280,14 @@ fn corrections_missing_byline_review_only_for_enabled_rule() {
     assert_eq!((result.stats().matched, result.citations.len()), (1, 1));
     let site = Site::from(&hints[0]);
     let mut edits = data.change(&result, &[site], true).unwrap();
-    let updated = citmate::check_with_corrections(&path, &Default::default(), &mut edits)
+    let updated = citemate::check_with_corrections(&path, &Default::default(), &mut edits)
         .unwrap()
         .0;
     assert_eq!((updated.stats().matched, updated.citations.len()), (1, 2));
     assert_eq!(updated.citations[1].status, CitationStatus::Missing);
     assert_eq!(updated.references[0].used_by, [1]);
     let mut exclude = data.change(&result, &[site], false).unwrap();
-    let excluded = citmate::check_with_corrections(&path, &Default::default(), &mut exclude)
+    let excluded = citemate::check_with_corrections(&path, &Default::default(), &mut exclude)
         .unwrap()
         .0;
     assert_eq!(exclude.suspects(&excluded).len(), 1);
@@ -535,7 +535,7 @@ fn corrections_exact_repetition_and_number_group_and_ambiguous_evidence() {
         "{line}\n参见文献〔1–2〕。\n参考文献\n[1] 林远，2019，《甲》。\n[2] 林远，2019，《乙》。"
     ));
     let check = |data: &mut Corrections| {
-        citmate::check_with_corrections(&src, &CheckOptions::default(), data)
+        citemate::check_with_corrections(&src, &CheckOptions::default(), data)
             .unwrap()
             .0
     };
@@ -575,7 +575,7 @@ fn corrections_exact_repetition_and_number_group_and_ambiguous_evidence() {
 #[test]
 fn corrections_keep_title_evidence_and_follow_note_reading_order() {
     let src=exercise_manuscript("据《城市观察报告》（２０１８）。\n另见周宁〔2021：13〕。\n参考文献\n郑星（2018）《城市观察报告》。\n周宁，2021，《甲》。");
-    let mut result = citmate::check_document(&src, &Default::default()).unwrap();
+    let mut result = citemate::check_document(&src, &Default::default()).unwrap();
     let data = Corrections {
         reminders: vec!["未出现的原文".into()],
         ..Default::default()
@@ -598,7 +598,7 @@ fn corrections_reminder_respects_year_suffix_and_glued_numbers() {
     let src = exercise_manuscript(
         "林远，2019a。\n林远，2019b2011。\n林远，2019ａ。\n参考文献\n林远，2019，《甲》。",
     );
-    let result = citmate::check_document(&src, &Default::default()).unwrap();
+    let result = citemate::check_document(&src, &Default::default()).unwrap();
     let raw = "林远，2019";
     let data = Corrections {
         reminders: vec![raw.into()],
@@ -622,7 +622,7 @@ fn corrections_reminder_respects_year_suffix_and_glued_numbers() {
 #[test]
 fn corrections_reject_partial_numbers_joined_years_and_conflicting_style() {
     let src=exercise_manuscript("文献[12]，抽样时间2020。\nLi, 2011n2011\n参见文献〔2〕。\n参考文献\n[1] Lin, J. (2011). Study.\n[2] 周宁，2018，《乙》。\n[12] 林远，2019，《甲》。");
-    let result = citmate::check_document(&src, &CheckOptions::default()).unwrap();
+    let result = citemate::check_document(&src, &CheckOptions::default()).unwrap();
     let data = Corrections::default();
     for (i, raw) in [(0, "2"), (0, "20"), (1, "Li, 2011n2011")] {
         let p = &result.body[i];
@@ -664,7 +664,7 @@ fn corrections_range_then_exclude_and_export_missing_or_strict() {
     );
     let before = crate::job::version(&src).unwrap();
     let check = |data: &mut Corrections| {
-        citmate::check_with_corrections(&src, &Default::default(), data)
+        citemate::check_with_corrections(&src, &Default::default(), data)
             .unwrap()
             .0
     };
@@ -687,11 +687,11 @@ fn corrections_range_then_exclude_and_export_missing_or_strict() {
     assert!(excluded.citations[0].matched_reference_ids.is_empty());
     assert_eq!(edits.applied.len(), 2);
     let csv = src.with_extension("csv");
-    citmate::write_report(&excluded.rows, &csv, &src, false).unwrap();
+    citemate::write_report(&excluded.rows, &csv, &src, false).unwrap();
     let report = fs::read_to_string(csv).unwrap();
     assert!(report.contains("夏安〔2017：13〕") && report.contains("缺失条目"));
     let out = src.with_extension("标记.docx");
-    let highlighted = citmate::write_highlighted_docx(
+    let highlighted = citemate::write_highlighted_docx(
         &src,
         &out,
         &excluded.citations,
@@ -700,11 +700,11 @@ fn corrections_range_then_exclude_and_export_missing_or_strict() {
     )
     .unwrap();
     assert_eq!((highlighted.highlighted, highlighted.skipped), (1, 0));
-    let read_back = citmate::check_with_corrections(&out, &Default::default(), &mut edits)
+    let read_back = citemate::check_with_corrections(&out, &Default::default(), &mut edits)
         .unwrap()
         .0;
     let again = src.with_extension("回读.csv");
-    citmate::write_report(&read_back.rows, &again, &out, false).unwrap();
+    citemate::write_report(&read_back.rows, &again, &out, false).unwrap();
     assert_eq!(fs::read_to_string(again).unwrap(), report);
     assert_eq!(crate::job::version(&src).unwrap(), before);
 }
@@ -802,7 +802,7 @@ fn corrections_exact_reminder_never_auto_matches_and_settings_can_disable_it() {
 fn corrections_recheck_journal_example_without_writing_it() {
     let path = test_frame::journal_example();
     let before = crate::job::version(&path).unwrap();
-    let original = citmate::check_document(&path, &Default::default()).unwrap();
+    let original = citemate::check_document(&path, &Default::default()).unwrap();
     assert_eq!(original.stats().matched, 77);
     let c = original
         .citations
@@ -827,7 +827,7 @@ fn corrections_recheck_journal_example_without_writing_it() {
     let mut data = Corrections::default()
         .change(&original, &[site], false)
         .unwrap();
-    let after = citmate::check_with_corrections(&path, &Default::default(), &mut data)
+    let after = citemate::check_with_corrections(&path, &Default::default(), &mut data)
         .unwrap()
         .0;
     assert_eq!((after.stats().matched, after.citations.len()), (76, 80));

@@ -387,7 +387,7 @@ fn replacement_source(input: PathBuf) -> Arc<CheckedDocument> {
         ..Default::default()
     };
     Arc::new(CheckedDocument {
-        result: citmate::check_document(&input, &options).unwrap(),
+        result: citemate::check_document(&input, &options).unwrap(),
         version: crate::job::version(&input).unwrap(),
         input,
         options,
@@ -526,7 +526,7 @@ fn doi_preference_refreshes_the_open_review_and_batch_preview() {
         assert_eq!(doc.options.append_optional_doi, append);
         let b = &doc.result.bibliography[0];
         assert_eq!(b.doi.as_deref(), Some("10.1234/Test+5"));
-        let edit = citmate::Replacement::reference(&doc.result, b).unwrap();
+        let edit = citemate::Replacement::reference(&doc.result, b).unwrap();
         assert_eq!(edit.suggested.text.contains("10.1234/Test+5"), append);
         assert_eq!(edit.review.iter().any(|s| s.contains("省略 DOI")), !append);
         window.click("批量替换");

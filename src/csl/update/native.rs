@@ -77,7 +77,7 @@ fn fetch(
     // 同步请求。按请求、连接、会话的顺序释放句柄，保留系统证书校验。
     unsafe {
         let session = Http::new(WinHttpOpen(
-            w!("CitMate"),
+            w!("CiteMate"),
             proxy,
             PCWSTR::null(),
             PCWSTR::null(),

@@ -81,8 +81,8 @@ fn exercise(mode: editing::TargetMode) {
     // 三条文末各占独立段落。与对相同位置逐条执行的 XML 对照，包含字形样式。
     let mut single = before.clone();
     for record in &doc.result.bibliography[..3] {
-        let edit = citmate::Replacement::reference(&doc.result, record).unwrap();
-        let result = citmate::replace_docx(&single, doc.options.revision_view, &[edit]).unwrap();
+        let edit = citemate::Replacement::reference(&doc.result, record).unwrap();
+        let result = citemate::replace_docx(&single, doc.options.revision_view, &[edit]).unwrap();
         assert_eq!(result.outcomes, [Ok(())]);
         single = result.bytes;
     }

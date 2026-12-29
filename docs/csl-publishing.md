@@ -27,8 +27,8 @@
 
 ```powershell
 cargo test --locked --lib csl::update::
-cargo test --locked --bin citmate csl_settings_route_updates
-cargo test --locked --bin citmate style_updates::
+cargo test --locked --bin citemate csl_settings_route_updates
+cargo test --locked --bin citemate style_updates::
 ```
 
 另行联网验收时，下面的测试只读公开仓库，安装到当前工作树的 `verification/live-进程号/CitMateData/csl/upstream`。分别核对再检查、父样式、中文路径与回退。将候选 EXE 复制到对应的 `verification/live-进程号/`，与 `CitMateData` 同级。用该副本的 `--list-csl`、`--search-csl`、`--check` 检查重启后的目录与期刊核查。保持真实用户的缓存和偏好不变。

@@ -1,7 +1,7 @@
 //! 仅在确认后从当前核查结果导出，失败时保留已完成的项目。
 use super::*;
 use crate::job::{version, Destination};
-use citmate::{default_highlight_path, default_report_path, write_report, HighlightPalette};
+use citemate::{default_highlight_path, default_report_path, write_report, HighlightPalette};
 use std::sync::mpsc::{self, TryRecvError};
 
 #[derive(Default)]
@@ -301,7 +301,7 @@ mod tests {
         let options = CheckOptions::default();
         Arc::new(CheckedDocument {
             version: version(&input).unwrap(),
-            result: citmate::check_document(&input, &options).unwrap(),
+            result: citemate::check_document(&input, &options).unwrap(),
             input,
             options,
         })

@@ -1,6 +1,6 @@
 //! 刊名的直接字体设置按可见文字取证，不能因 Word 分片丢失或借用相邻文字。
 use super::{check_fixture, mini_docx, paragraph, CheckOptions, CheckResult};
-use citmate::{CslMode, FormatRule};
+use citemate::{CslMode, FormatRule};
 
 const QJE: &str = "the-quarterly-journal-of-economics";
 

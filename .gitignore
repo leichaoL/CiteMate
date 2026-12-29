@@ -9,5 +9,6 @@
 *.docx
 *.exe
 .citmate-*.tmp
+.citemate-*.tmp
 .wrc-*.tmp
 .env

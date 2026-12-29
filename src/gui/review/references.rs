@@ -1,7 +1,7 @@
 //! 在文献详情中核对识别输入。提交前只持有草稿，成功后按原段返回文末。
 use super::*;
-use citmate::corrections::{ReferenceChange, ReferenceEdits, ReferenceFields};
-use citmate::CitationStyle;
+use citemate::corrections::{ReferenceChange, ReferenceEdits, ReferenceFields};
+use citemate::CitationStyle;
 use egui::Ui;
 
 #[derive(Clone, Copy, PartialEq)]

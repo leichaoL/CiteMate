@@ -1,6 +1,6 @@
 //! 同一个括号里的年份必须属于原文中各自的作者。
 use super::{check_fixture, mini_docx, paragraph, CheckOptions, CheckResult};
-use citmate::CitationStatus;
+use citemate::CitationStatus;
 
 #[test]
 fn a_hyphenated_pair_has_the_same_suffix_ambiguity_as_a_spelled_out_pair() {
@@ -913,7 +913,7 @@ fn a_single_report_year_keeps_the_title_instead_of_a_suffix_as_author() {
     let rows = r
         .rows
         .iter()
-        .filter(|row| row.kind() == Some(citmate::AuditKind::PossibleMiss))
+        .filter(|row| row.kind() == Some(citemate::AuditKind::PossibleMiss))
         .collect::<Vec<_>>();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].raw_text, &p[a..b]);
@@ -945,7 +945,7 @@ fn english_report_titles_keep_their_full_span_and_only_exact_title_candidates() 
     let row = r
         .rows
         .iter()
-        .find(|row| row.kind() == Some(citmate::AuditKind::PossibleMiss))
+        .find(|row| row.kind() == Some(citemate::AuditKind::PossibleMiss))
         .unwrap();
     assert_eq!(row.raw_text, cited);
     assert!(row.candidates.contains("#9:") && !row.candidates.contains("#10:"));
@@ -968,7 +968,7 @@ fn report_titles_compare_apostrophes_without_rewriting_the_original_text() {
         let row = r
             .rows
             .iter()
-            .find(|row| row.kind() == Some(citmate::AuditKind::PossibleMiss))
+            .find(|row| row.kind() == Some(citemate::AuditKind::PossibleMiss))
             .unwrap();
         assert_eq!(row.raw_text, cited);
         assert!(row.candidates.contains(title));
@@ -995,7 +995,7 @@ fn a_report_in_parentheses_keeps_adjacent_authors_and_an_ordinary_name() {
     assert_eq!(
         r.rows
             .iter()
-            .filter(|row| row.kind() == Some(citmate::AuditKind::PossibleMiss))
+            .filter(|row| row.kind() == Some(citemate::AuditKind::PossibleMiss))
             .count(),
         1
     );
@@ -1041,7 +1041,7 @@ fn report_hints_follow_the_order_in_the_paragraph_in_both_views() {
     let rows: Vec<_> = r
         .rows
         .iter()
-        .filter(|row| row.kind() == Some(citmate::AuditKind::PossibleMiss))
+        .filter(|row| row.kind() == Some(citemate::AuditKind::PossibleMiss))
         .map(|row| row.raw_text.as_str())
         .collect();
     assert_eq!(rows, expected);
@@ -1200,12 +1200,12 @@ fn separate_ranges_color_the_right_words_and_survive_comments_and_readback() {
     let (r, path) = check_fixture(&bytes, &opts);
     let before = std::fs::metadata(&path).unwrap().modified().unwrap();
     let out = path.with_extension("review.docx");
-    let summary = citmate::write_review_docx(
+    let summary = citemate::write_review_docx(
         &path,
         &out,
         &r,
         opts.revision_view,
-        citmate::HighlightPalette::new([1, 2, 3], [4, 5, 6], [7, 8, 9]),
+        citemate::HighlightPalette::new([1, 2, 3], [4, 5, 6], [7, 8, 9]),
         false,
         true,
     )
@@ -1240,7 +1240,7 @@ fn separate_ranges_color_the_right_words_and_survive_comments_and_readback() {
     assert_eq!(red, "陈青，2020");
     assert_eq!(plain, "正文（，）。");
     assert!(super::highlighted_part_xml(&out, "word/comments.xml").contains("陈青"));
-    let again = citmate::check_document(&out, &opts).unwrap();
+    let again = citemate::check_document(&out, &opts).unwrap();
     assert_eq!(links(&again), links(&r));
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
     assert_eq!(
@@ -1273,15 +1273,15 @@ fn check_year_preview(first: &str, second: &str) {
         .concat(),
     );
     let opts = CheckOptions {
-        csl: citmate::CslMode::parse("经济研究").unwrap(),
+        csl: citemate::CslMode::parse("经济研究").unwrap(),
         ..Default::default()
     };
     let (r, path) = check_fixture(&bytes, &opts);
     let edits: Vec<_> = r
         .rows
         .iter()
-        .filter(|row| row.engine_kind() == Some(citmate::AuditKind::CslCitation))
-        .map(|row| citmate::Replacement::citation(&r, row).unwrap())
+        .filter(|row| row.engine_kind() == Some(citemate::AuditKind::CslCitation))
+        .map(|row| citemate::Replacement::citation(&r, row).unwrap())
         .collect();
     assert_eq!(
         edits
@@ -1293,7 +1293,7 @@ fn check_year_preview(first: &str, second: &str) {
     assert!(edits[0].suggested.text.ends_with(first));
     assert!(edits[1].suggested.text.ends_with(second));
     assert_eq!(
-        citmate::preflight_replacements(&path, opts.revision_view, &edits).unwrap(),
+        citemate::preflight_replacements(&path, opts.revision_view, &edits).unwrap(),
         [Ok(()), Ok(())]
     );
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
@@ -1545,7 +1545,7 @@ fn check_unresolved_suffix(year: &str, suffix: &str) {
         paragraph(SUFFIX_ENTRIES[2]),
     ));
     let opts = CheckOptions {
-        csl: citmate::CslMode::parse("经济研究").unwrap(),
+        csl: citemate::CslMode::parse("经济研究").unwrap(),
         ..Default::default()
     };
     let (r, path) = check_fixture(&bytes, &opts);
@@ -1558,18 +1558,18 @@ fn check_unresolved_suffix(year: &str, suffix: &str) {
     let row = r
         .rows
         .iter()
-        .find(|row| row.engine_kind() == Some(citmate::AuditKind::CslCitation))
+        .find(|row| row.engine_kind() == Some(citemate::AuditKind::CslCitation))
         .unwrap();
-    assert!(citmate::Replacement::citation(&r, row)
+    assert!(citemate::Replacement::citation(&r, row)
         .unwrap_err()
         .contains("未唯一匹配"));
     let out = path.with_extension("review.docx");
-    let summary = citmate::write_review_docx(
+    let summary = citemate::write_review_docx(
         &path,
         &out,
         &r,
         opts.revision_view,
-        citmate::HighlightPalette::new([1, 2, 3], [4, 5, 6], [7, 8, 9]),
+        citemate::HighlightPalette::new([1, 2, 3], [4, 5, 6], [7, 8, 9]),
         false,
         true,
     )
@@ -1590,7 +1590,7 @@ fn check_unresolved_suffix(year: &str, suffix: &str) {
         })
         .collect();
     assert_eq!(colored, raw);
-    let after = citmate::check_document(&out, &opts).unwrap();
+    let after = citemate::check_document(&out, &opts).unwrap();
     assert_eq!(links(&after), links(&r));
     assert_eq!(std::fs::read(path).unwrap(), bytes);
 }

@@ -71,14 +71,14 @@ fn verified_container_and_printed_pages_enable_the_journal_suggestion() {
     let (result, _) = check_fixture(
         &mini_docx(&body),
         &CheckOptions {
-            csl: citmate::CslMode::parse("apa").unwrap(),
+            csl: citemate::CslMode::parse("apa").unwrap(),
             format_references: true,
             ..Default::default()
         },
     );
     let record = &result.bibliography[0];
     assert_eq!(record.raw, raw);
-    assert_eq!(record.kind, citmate::ReferenceKind::Journal);
+    assert_eq!(record.kind, citemate::ReferenceKind::Journal);
     assert_eq!(record.pages.as_deref(), Some("40–50"));
     let suggestion = record.suggestion.as_ref().unwrap().as_ref().unwrap();
     assert!(suggestion.text.contains("Coastal Review"));

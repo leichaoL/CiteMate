@@ -1,6 +1,6 @@
 //! 带点的名字缩写与姓分开核对，不能把缩写拼成别人的姓。
 use super::{author_lists::check, check_fixture, mini_docx, paragraph, CheckOptions};
-use citmate::{AuditKind, CitationStatus, CslMode, Replacement};
+use citemate::{AuditKind, CitationStatus, CslMode, Replacement};
 
 #[test]
 fn surname_particles_are_part_of_the_target_in_lists_and_page_hints() {
@@ -677,7 +677,7 @@ fn a_csl_delimiter_edit_preserves_the_initial_and_requires_a_unique_link() {
             assert_eq!(edit.original, "A. Smith 2021");
             assert_eq!(row.citation_suggestion.as_deref(), Some("A. Smith, 2021"));
             assert_eq!(
-                citmate::preflight_replacements(&path, opts.revision_view, &[edit]).unwrap(),
+                citemate::preflight_replacements(&path, opts.revision_view, &[edit]).unwrap(),
                 [Ok(())]
             );
         } else {

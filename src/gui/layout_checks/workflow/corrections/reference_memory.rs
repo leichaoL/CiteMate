@@ -56,16 +56,16 @@ fn global_memory_upgrades_legacy_records_without_saving_on_open() {
     let prefs = first.with_extension("json");
     let store = first.with_file_name("corrections.json");
     let mut data = Corrections::default();
-    let result = citmate::check_with_corrections(&first, &Default::default(), &mut data)
+    let result = citemate::check_with_corrections(&first, &Default::default(), &mut data)
         .unwrap()
         .0;
     data = data
         .change(&result, &[Site::from(&result.missing_citations()[0])], true)
         .unwrap();
     data = data
-        .correct_reference(0, citmate::corrections::ReferenceChange::MergeNext)
+        .correct_reference(0, citemate::corrections::ReferenceChange::MergeNext)
         .unwrap();
-    citmate::check_with_corrections(&first, &Default::default(), &mut data).unwrap();
+    citemate::check_with_corrections(&first, &Default::default(), &mut data).unwrap();
     let legacy = serde_json::to_vec(&serde_json::json!({
         "documents":{"one":data.edits,"copy":data.edits},"references":{"one":data.references.saved},
         "rules":[],"reminders":[]
@@ -107,14 +107,14 @@ fn global_memory_exclusion_updates_across_papers_and_conflicts_do_not_match() {
     let mut data = after.app.desk.reader.editor.data.clone();
     data.edits
         .push(w.app.desk.reader.editor.data.edits[0].clone());
-    let result = citmate::check_with_corrections(&another, &Default::default(), &mut data)
+    let result = citemate::check_with_corrections(&another, &Default::default(), &mut data)
         .unwrap()
         .0;
     assert!(data.applied.is_empty());
     assert_eq!(data.pending.len(), 2);
     assert_eq!(data.suspects(&result).len(), 3);
     let unrelated = exercise_manuscript("不相关正文。\n参考文献\n周宁，2017，《旅途》。");
-    citmate::check_with_corrections(&unrelated, &Default::default(), &mut data).unwrap();
+    citemate::check_with_corrections(&unrelated, &Default::default(), &mut data).unwrap();
     assert!(data.pending.is_empty());
 }
 

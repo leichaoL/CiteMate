@@ -3,7 +3,7 @@
 use std::{collections::HashSet, env, fs, path::Path, time::Instant};
 
 use anyhow::{bail, Result};
-use citmate::{
+use citemate::{
     check_document_with_timing, write_highlighted_docx, write_report, CheckOptions, CitationStyle,
     NumericDelimiter, Paragraph,
 };

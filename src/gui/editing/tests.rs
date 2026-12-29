@@ -4,7 +4,7 @@ mod eligibility;
 mod version;
 
 use super::*;
-use citmate::check_document;
+use citemate::check_document;
 use std::fs;
 
 impl Session {

@@ -5,7 +5,7 @@ use eframe::egui;
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc::Receiver, Arc};
 
-use citmate::{
+use citemate::{
     AuditKind, AuditRow, CheckOptions, CheckResult, CitationStatus, CitationStyle, CslMode,
     NumericDelimiter, ReferenceStatus, RevisionView, RowCategory, APP_NAME, CSL_PRESETS,
 };
@@ -302,7 +302,7 @@ pub(crate) fn run() -> eframe::Result {
                 window_blur: Some(session.attach(creation_context)?),
                 ..Default::default()
             };
-            app.load_portable_settings(citmate::portable::data_dir());
+            app.load_portable_settings(citemate::portable::data_dir());
             app.display.theme_choice.apply(&creation_context.egui_ctx);
             glass::set_effects(
                 &creation_context.egui_ctx,
@@ -396,7 +396,7 @@ mod test_frame {
             .unwrap()
             .as_nanos();
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        let folder = std::env::temp_dir().join(format!("citmate-ui-{stamp}-{id}"));
+        let folder = std::env::temp_dir().join(format!("citemate-ui-{stamp}-{id}"));
         std::fs::create_dir(&folder).unwrap();
         let path = folder.join("虚构稿.docx");
         let mut zip = zip::ZipWriter::new(std::fs::File::create_new(&path).unwrap());

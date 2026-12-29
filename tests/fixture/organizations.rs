@@ -133,7 +133,7 @@ fn printed_full_name_resolves_but_the_abbreviation_stays_a_hint() {
         &[first, "Eastern Sky Union. (2017). Other."],
     );
     for c in &r.citations {
-        assert_eq!(c.status, citmate::CitationStatus::Ambiguous);
+        assert_eq!(c.status, citemate::CitationStatus::Ambiguous);
         assert_eq!(c.candidate_reference_ids, [1, 2]);
     }
     assert!(r.references.iter().all(|v| v.used_by.is_empty()));
@@ -223,7 +223,7 @@ fn organization_with_a_preposition_cannot_become_a_person_or_a_shorter_agency() 
 
 #[test]
 fn square_abbreviation_keeps_the_entry_separate_and_is_only_a_hint() {
-    use citmate::{CandidateEvidence, CandidateHint, CitationStatus};
+    use citemate::{CandidateEvidence, CandidateHint, CitationStatus};
     for line in [
         "World Air Board [WAB]. (2019). Rainfall.",
         "World Air Board［ＷＡＢ］，２０1９． Rainfall.",
@@ -287,7 +287,7 @@ fn square_abbreviation_uses_the_printed_year_and_all_same_year_candidates() {
 
 #[test]
 fn square_abbreviation_does_not_hide_a_real_type_or_a_later_publication_year() {
-    use citmate::ReferenceKind;
+    use citemate::ReferenceKind;
     for byline in ["World Air Board [WAB]", "World Air Board (WAB)"] {
         for (tail, kind, expected) in [
             ("[R]. Paris.", ReferenceKind::Report, "2019"),
@@ -320,7 +320,7 @@ fn square_abbreviation_does_not_hide_a_real_type_or_a_later_publication_year() {
 
 #[test]
 fn square_abbreviation_separates_a_marked_title_with_a_later_year_without_a_hint() {
-    use citmate::ReferenceKind;
+    use citemate::ReferenceKind;
     for (raw, title, kind) in [
         (
             "World Air Board [WAB]. Cities in 2018[R]. Paris, 2022.",
@@ -458,7 +458,7 @@ fn square_abbreviation_requires_an_intact_byline_and_exact_initials() {
 
 #[test]
 fn printed_abbreviations_need_a_matching_year_order_and_complete_byline() {
-    use citmate::{CandidateEvidence, CandidateHint, CitationStatus};
+    use citemate::{CandidateEvidence, CandidateHint, CitationStatus};
     let body = [
         "Reports (GEC 2014; RFA and TIB 2021; MTC 2020).",
         "Compare (TIB and RFA 2021; RFA 2021; GEC 2022; MTA 2021).",

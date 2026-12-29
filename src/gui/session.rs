@@ -27,7 +27,7 @@ impl DocumentSession {
     pub(super) fn start(
         &mut self,
         options: CheckOptions,
-        corrections: citmate::corrections::Corrections,
+        corrections: citemate::corrections::Corrections,
     ) {
         let input = PathBuf::from(self.path.trim());
         let job = Job { input, options };

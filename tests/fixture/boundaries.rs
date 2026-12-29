@@ -1,6 +1,6 @@
 //! 只有明确署名、题名或紧随的出版年支持新条目。原段落仍用于定位和高亮。
 use super::{check_fixture, mini_docx, paragraph, CheckOptions, CheckResult};
-use citmate::{AuditKind, CitationStyle, ReferenceStatus};
+use citemate::{AuditKind, CitationStyle, ReferenceStatus};
 
 fn check(lines: &[&str], citation_style: CitationStyle) -> CheckResult {
     let body = lines.iter().map(|line| paragraph(line)).collect::<String>();
@@ -45,11 +45,11 @@ fn late_publication_year_keeps_a_long_reference_separate_from_its_neighbors() {
         assert_eq!(r.references[2].paragraph_ids, ["段落 5", "段落 6"]);
         assert!(r.references[2].used_by.is_empty());
         let c = &r.citations[1];
-        assert_eq!(c.status, citmate::CitationStatus::Ambiguous);
+        assert_eq!(c.status, citemate::CitationStatus::Ambiguous);
         assert!(c.matched_reference_ids.is_empty());
         assert_eq!(c.candidate_reference_ids, [2, 3]);
         let report = path.with_extension("csv");
-        citmate::write_report(&r.rows, &report, &path, false).unwrap();
+        citemate::write_report(&r.rows, &report, &path, false).unwrap();
         let mut csv = csv::Reader::from_path(report).unwrap();
         let row = csv
             .records()
@@ -123,7 +123,7 @@ fn english_abstract_after_the_last_entry_stays_out_of_the_highlighted_reference(
             let cited = item.number.is_none();
             assert_eq!(item.used_by.as_slice(), if cited { &[1][..] } else { &[] });
             let marked = path.with_extension("marked.docx");
-            citmate::write_highlighted_docx(
+            citemate::write_highlighted_docx(
                 &path,
                 &marked,
                 &r.citations,
@@ -137,7 +137,7 @@ fn english_abstract_after_the_last_entry_stays_out_of_the_highlighted_reference(
             let shaded = |p: roxmltree::Node| p.descendants().any(|n| n.has_tag_name("shd"));
             assert_eq!(shaded(paragraphs.next().unwrap()), !cited);
             assert!(!paragraphs.any(shaded));
-            let reread = citmate::check_document(&marked, &options).unwrap();
+            let reread = citemate::check_document(&marked, &options).unwrap();
             assert_eq!(reread.references[0].text, last);
         }
     }

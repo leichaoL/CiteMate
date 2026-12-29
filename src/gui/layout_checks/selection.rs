@@ -564,11 +564,11 @@ fn each_review_layout_previews_its_current_document_and_paragraph() {
         .iter()
         .find(|r| r.citation_suggestion.is_some())
         .unwrap();
-    let body = citmate::Replacement::citation(&doc.result, row).unwrap();
-    let entry = citmate::Replacement::reference(&doc.result, &doc.result.bibliography[0]).unwrap();
+    let body = citemate::Replacement::citation(&doc.result, row).unwrap();
+    let entry = citemate::Replacement::reference(&doc.result, &doc.result.bibliography[0]).unwrap();
     assert_ne!(body.paragraph_id, entry.paragraph_id);
     let mut w = Window::results(&doc, egui::vec2(1366., 768.), Theme::Dark, 16);
-    let preview = |w: &mut Window, expected: &citmate::Replacement| {
+    let preview = |w: &mut Window, expected: &citemate::Replacement| {
         w.click("替换此处");
         w.frame(vec![]);
         w.label("确认替换");

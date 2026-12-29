@@ -147,7 +147,7 @@ fn reader_table_coordinates_respect_blank_and_nested_cells() {
     <w:p><w:r><w:t>参考文献</w:t></w:r></w:p>
     <w:p><w:r><w:t>林远，2019，《春山》，《示例学报》第3期。</w:t></w:r></w:p>"#,
     );
-    let result = citmate::check_document(&path, &Default::default()).unwrap();
+    let result = citemate::check_document(&path, &Default::default()).unwrap();
     let cells: Vec<_> = result
         .body
         .iter()

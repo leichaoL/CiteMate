@@ -259,7 +259,7 @@ fn background_adjustments_are_available_from_results_settings() {
     let mut doc = replacement_fixture();
     let page = Arc::get_mut(&mut doc).unwrap();
     page.options.csl = CslMode::Recommend;
-    page.result = citmate::check_document(&page.input, &page.options).unwrap();
+    page.result = citemate::check_document(&page.input, &page.options).unwrap();
     page.input = "很长的文稿标题及其参考文献核对与修改对照测试文稿.docx".into();
     for mode in [Theme::Light, Theme::Dark] {
         let mut w = Window::results(&doc, egui::vec2(920., 700.), mode, 18);
@@ -512,7 +512,7 @@ fn review_and_dialogs_use_shared_control_metrics() {
 #[cfg(windows)]
 #[test]
 fn csl_settings_route_updates_from_the_visible_buttons() {
-    use citmate::csl_update::{Channel, Library, Target};
+    use citemate::csl_update::{Channel, Library, Target};
     for size in [(920., 700.), (1080., 840.), (1366., 768.), (1920., 1080.)] {
         for mode in [Theme::Light, Theme::Dark] {
             let mut w = Window::setup(egui::vec2(size.0, size.1), mode, 18);

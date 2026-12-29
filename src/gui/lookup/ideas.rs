@@ -52,7 +52,7 @@ fn page_url(path: &Path, term: &str) -> io::Result<Url> {
 }
 
 pub(super) fn url(term: &str) -> io::Result<String> {
-    let path = citmate::portable::data_dir()?.join("ideas-search-v1.html");
+    let path = citemate::portable::data_dir()?.join("ideas-search-v1.html");
     let url = page_url(&path, term)?;
     fs::create_dir_all(path.parent().unwrap())?;
     match File::create_new(&path) {

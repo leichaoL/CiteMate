@@ -19,7 +19,7 @@ fn sample(year: u16) -> Vec<u8> {
 
 fn changed_after_preview() -> (Arc<CheckedDocument>, Item, Preview, Vec<u8>) {
     let folder = tempfile::Builder::new()
-        .prefix("citmate-revision-")
+        .prefix("citemate-revision-")
         .disable_cleanup(true)
         .tempdir()
         .unwrap();

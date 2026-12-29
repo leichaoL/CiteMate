@@ -1,4 +1,4 @@
-# 引文助手 · CitMate
+# 引文助手 · CiteMate
 
 引文助手是一款 Windows 桌面工具。拖入 Word 文稿后，作者可以逐处检查正文引文对应哪条参考文献，也可以从文末反查每条文献在哪里被引用。
 
@@ -47,20 +47,20 @@ cargo fmt --all -- --check
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
-调试版位于 `target\debug\citmate.exe`。默认测试使用随源码提供的例子和运行时生成的文稿。部分标记为 `ignored` 的测试需要额外的实机环境、样稿或外部脚本。锁定依赖已缓存时，可在构建和测试命令中加 `--offline`。
+调试版位于 `target\debug\citemate.exe`。默认测试使用随源码提供的例子和运行时生成的文稿。部分标记为 `ignored` 的测试需要额外的实机环境、样稿或外部脚本。锁定依赖已缓存时，可在构建和测试命令中加 `--offline`。
 
 ```powershell
 .\scripts\build-release.ps1
 .\scripts\publish-release.ps1 -VerifyOnly -CheckBuildPaths
 ```
 
-[发布构建](scripts/build-release.ps1)生成 `target\release\citmate.exe` 并检查本机路径。[发布脚本](scripts/publish-release.ps1)带 `-VerifyOnly` 时只检查暂存副本。去掉该选项后会备份已有的根目录程序，并将新程序复制为 `引文助手.exe`。
+[发布构建](scripts/build-release.ps1)生成 `target\release\citemate.exe` 并检查本机路径。[发布脚本](scripts/publish-release.ps1)带 `-VerifyOnly` 时只检查暂存副本。去掉该选项后会备份已有的根目录程序，并将新程序复制为 `引文助手.exe`。
 
 样式和排版资源随源码提供。更新资源时参阅[复建说明](assets/csl/README.md)和[样式更新](docs/csl-publishing.md)。安装 Pandoc 后可用 `.\scripts\verify-csl.ps1 -CheckStyle` 和 `python scripts/verify-journals.py` 验证根目录的中文名程序。
 
 ## 许可与署名
 
-CitMate 的原创代码、文档和应用图标采用 [MIT + NO CLAUDE 1.0（MITNC-1.0）](LICENSE)。这是一份源码可用许可。第 2 条排除 Anthropic 等特定对象，保留独立用户为自身目的选择工具的权利。复制和再分发时请保留版权声明、许可声明和排除条款。
+CiteMate 的原创代码、文档和应用图标采用 [MIT + NO CLAUDE 1.0（MITNC-1.0）](LICENSE)。这是一份源码可用许可。第 2 条排除 Anthropic 等特定对象，保留独立用户为自身目的选择工具的权利。复制和再分发时请保留版权声明、许可声明和排除条款。
 
 在 **更多 → 关于引文助手 → 许可与致谢** 中可以离线查阅项目许可和第三方声明。选中 citeproc-js 可查看作者、用途及 CSL 官网链接。第三方作品保留各自的许可。
 

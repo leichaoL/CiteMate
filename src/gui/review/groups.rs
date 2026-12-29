@@ -1,6 +1,6 @@
 //! 每个待核对行仅进入一个组。只有单一候选且该候选未引用才把两端放在一起。
 use super::*;
-use citmate::FormatRule;
+use citemate::FormatRule;
 
 #[derive(Debug)]
 pub(super) struct Group {
@@ -64,7 +64,7 @@ mod tests {
             csl: CslMode::parse("金融研究").unwrap(),
             ..Default::default()
         };
-        let r = citmate::check_document(Path::new(&path), &options).unwrap();
+        let r = citemate::check_document(Path::new(&path), &options).unwrap();
         let groups = collect(&r);
         assert_eq!(groups.len(), 8);
         let mut sizes: Vec<_> = groups
@@ -81,7 +81,7 @@ mod tests {
     #[test]
     fn chinese_paper_joins_shared_candidates_once_and_leaves_ambiguous_rows_alone() {
         let path = crate::gui::test_frame::journal_example().into_os_string();
-        let mut r = citmate::check_document(Path::new(&path), &CheckOptions::default()).unwrap();
+        let mut r = citemate::check_document(Path::new(&path), &CheckOptions::default()).unwrap();
         let groups = collect(&r);
         let mut sizes: Vec<_> = groups.iter().map(|g| g.members.len()).collect();
         sizes.sort();

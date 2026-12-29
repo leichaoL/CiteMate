@@ -64,14 +64,14 @@ fn lookup_uses_source_ids_when_exported_numbers_are_reformatted() {
         "<w:p><w:r><w:t>陈禾，2019，《甲》。</w:t></w:r></w:p>",
         "<w:p><w:r><w:t>林远，2021，《乙》。</w:t></w:r></w:p>"
     ));
-    let mut result = citmate::check_document(&path, &Default::default()).unwrap();
+    let mut result = citemate::check_document(&path, &Default::default()).unwrap();
     let row = result
         .rows
         .iter_mut()
         .find(|r| {
             r.engine_kind()
-                == Some(citmate::AuditKind::Reference(
-                    citmate::ReferenceStatus::Uncited,
+                == Some(citemate::AuditKind::Reference(
+                    citemate::ReferenceStatus::Uncited,
                 ))
         })
         .unwrap();
@@ -94,7 +94,7 @@ fn candidates() -> Vec<Query> {
         doi_required: None,
         authors: vec![],
         year: None,
-        kind: citmate::ReferenceKind::Journal,
+        kind: citemate::ReferenceKind::Journal,
         container: None,
         volume: None,
         issue: None,
@@ -228,7 +228,7 @@ fn long_dois_are_links_only_when_the_entire_identifier_agrees() {
         "<w:p><w:r><w:t>参见[1]。</w:t></w:r></w:p><w:p><w:r><w:t>参考文献</w:t></w:r></w:p>{entries}"
     ));
     let before = crate::job::version(&path).unwrap();
-    let mut result = citmate::check_document(&path, &Default::default()).unwrap();
+    let mut result = citemate::check_document(&path, &Default::default()).unwrap();
     assert_eq!(result.stats().matched, 1);
     assert_eq!(result.bibliography.len(), ids.len());
     for (record, id) in result.bibliography.iter().zip(ids) {

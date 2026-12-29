@@ -1,6 +1,6 @@
 //! 全文与标记共用一份折行结果，标记变化不触发正文重排。
 use super::*;
-use citmate::Paragraph;
+use citemate::Paragraph;
 use egui::{vec2, Color32, FontId, Galley, Rect, Sense, Stroke};
 use std::sync::Arc;
 

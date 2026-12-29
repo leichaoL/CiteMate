@@ -1,6 +1,6 @@
 //! 从普通段落构造文献区，核对 CSL-JSON 输出和正文双向关联。
 use super::{check_fixture, mini_docx, paragraph, CheckOptions, CheckResult};
-use citmate::CitationStatus;
+use citemate::CitationStatus;
 
 fn check(body: &str, entry: &str) -> CheckResult {
     let xml = [body, "参考文献", entry]

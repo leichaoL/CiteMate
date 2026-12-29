@@ -16,7 +16,7 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "引文助手\0"
             VALUE "ProductName", "引文助手\0"
-            VALUE "InternalName", "CitMate\0"
+            VALUE "InternalName", "CiteMate\0"
             VALUE "OriginalFilename", "引文助手.exe\0"
             VALUE "FileVersion", WRC_VERSION_TEXT
             VALUE "ProductVersion", WRC_VERSION_TEXT

@@ -135,7 +135,7 @@ impl PreparedOutput {
         fs::create_dir_all(dir)
             .with_context(|| format!("无法创建{label}目录：{}", dir.display()))?;
         let mut staged = tempfile::Builder::new()
-            .prefix(".citmate-")
+            .prefix(".citemate-")
             .suffix(".tmp")
             .disable_cleanup(true)
             .make_in(dir, create_staged)

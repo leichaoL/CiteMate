@@ -1,5 +1,5 @@
 use super::*;
-use citmate::{
+use citemate::{
     check_with_corrections,
     corrections::{Corrections, ReferenceChange::*, ReferenceFields},
     CitationStatus, CitationStyle,
@@ -232,7 +232,7 @@ fn split_fix_and_merge_preserve_source_and_recompute_both_directions() {
     let copy = run(&highlighted, &mut data.clone());
     assert_eq!(copy.references[1].used_by, [2]);
     let options = CheckOptions {
-        csl: citmate::CslMode::parse("apa").unwrap(),
+        csl: citemate::CslMode::parse("apa").unwrap(),
         format_references: true,
         ..Default::default()
     };
@@ -242,7 +242,7 @@ fn split_fix_and_merge_preserve_source_and_recompute_both_directions() {
     assert!(
         matches!(styled.bibliography[1].suggestion,Some(Err(ref reason)) if reason.contains("手动纠错"))
     );
-    assert!(citmate::Replacement::reference(&styled, &styled.bibliography[1]).is_err());
+    assert!(citemate::Replacement::reference(&styled, &styled.bibliography[1]).is_err());
     assert_eq!(
         run(
             &path,

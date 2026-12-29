@@ -15,7 +15,7 @@ impl Preview {
         let lines = Arc::new(OnceLock::new());
         let result = Arc::clone(&lines);
         std::thread::spawn(move || {
-            result.get_or_init(|| citmate::preview_document(&path, view));
+            result.get_or_init(|| citemate::preview_document(&path, view));
             ctx.request_repaint();
         });
         Self { view, lines }

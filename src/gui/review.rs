@@ -12,7 +12,7 @@ mod reader;
 mod recheck;
 mod references;
 use super::*;
-use citmate::zotero::Report;
+use citemate::zotero::Report;
 pub(super) use comparison::compare_edit;
 use std::collections::HashMap;
 
@@ -177,7 +177,7 @@ impl Desk {
     pub(super) fn update_review(
         &mut self,
         doc: &CheckedDocument,
-        suspects: Vec<citmate::MissingCitation>,
+        suspects: Vec<citemate::MissingCitation>,
     ) {
         self.word = Default::default();
         self.reference_dialog = None;
@@ -255,7 +255,7 @@ impl Desk {
     pub(super) fn overview(
         &mut self,
         ui: &mut egui::Ui,
-        stats: citmate::SummaryStats,
+        stats: citemate::SummaryStats,
         res: &CheckResult,
     ) {
         if !self.tab.grouped() || self.full_text {
@@ -928,7 +928,7 @@ mod tests {
             format_references: true,
             ..Default::default()
         };
-        let result = citmate::check_document(&path, &options).unwrap();
+        let result = citemate::check_document(&path, &options).unwrap();
         CheckedDocument {
             options,
             input: path,
@@ -1216,7 +1216,7 @@ mod tests {
             csl: CslMode::parse("金融研究").unwrap(),
             ..Default::default()
         };
-        let result = citmate::check_document(Path::new(&path), &options).unwrap();
+        let result = citemate::check_document(Path::new(&path), &options).unwrap();
         let doc = CheckedDocument {
             input: path.into(),
             options,

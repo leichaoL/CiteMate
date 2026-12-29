@@ -81,7 +81,7 @@ impl Preview {
         let checks = if edits.is_empty() {
             Vec::new()
         } else {
-            citmate::preflight_replacements(&doc.input, doc.options.revision_view, edits)?
+            citemate::preflight_replacements(&doc.input, doc.options.revision_view, edits)?
         };
         ensure!(
             crate::job::version(&doc.input)? == doc.version,

@@ -2,7 +2,7 @@
 
 use super::theme;
 use super::*;
-use citmate::RowSeverity;
+use citemate::RowSeverity;
 use eframe::egui;
 
 mod controls;

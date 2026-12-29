@@ -3,8 +3,8 @@
 use super::theme;
 use super::widgets::*;
 use super::*;
-use citmate::Paragraph;
-use citmate::SummaryStats;
+use citemate::Paragraph;
+use citemate::SummaryStats;
 use std::path::{Path, PathBuf};
 
 fn test_audit_row() -> AuditRow {
@@ -1491,7 +1491,7 @@ fn ux_chinese_journal_workload_keeps_the_original_findings() {
         csl: CslMode::parse("金融研究").unwrap(),
         ..Default::default()
     };
-    let result = citmate::check_document(Path::new(&path), &options).unwrap();
+    let result = citemate::check_document(Path::new(&path), &options).unwrap();
     assert_eq!(result.stats().needs_review, 57);
     let format = result
         .rows

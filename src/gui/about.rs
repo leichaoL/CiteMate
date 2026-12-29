@@ -26,13 +26,13 @@ impl About {
             }
             return close;
         }
-        let modal = widgets::dialog(ctx, "about_citmate", |ui| {
+        let modal = widgets::dialog(ctx, "about_citemate", |ui| {
             ui.set_width(360.);
             let close = widgets::read_only_title(ui, "关于引文助手");
             ui.separator();
-            ui.strong(concat!("CitMate   ·   v", env!("CARGO_PKG_VERSION")));
+            ui.strong(concat!("CiteMate   ·   v", env!("CARGO_PKG_VERSION")));
             ui.label("核查 Word 正文引文与文末参考文献的对应关系。");
-            ui.label("© 2026 CitMate contributors   ·   MITNC-1.0");
+            ui.label("© 2026 CiteMate contributors   ·   MITNC-1.0");
             ui.add_space(6.);
             if ui.add(widgets::button("许可与致谢")).clicked() {
                 self.licenses = Some(LicenseView::new());
@@ -56,7 +56,7 @@ impl LicenseView {
             ("citeproc-js", concat!(
                 "citeproc-js 2.4.63 · © 2009–2019 Frank Bennett\n",
                 "引文助手使用 citeproc-js，按所选期刊的样式生成文末参考文献的格式建议。\n\n",
-                "CitMate 选用 CPAL 1.0。未经修改的源码及原始许可位于项目源码包的 assets/csl/processor.zip 中。\n",
+                "CiteMate 选用 CPAL 1.0。未经修改的源码及原始许可位于项目源码包的 assets/csl/processor.zip 中。\n",
                 "https://registry.npmjs.org/citeproc/-/citeproc-2.4.63.tgz\n\n",
                 include_str!("../../assets/csl/LICENSE-citeproc-js.txt")
             )),
@@ -140,7 +140,7 @@ impl LicenseView {
 
     fn show(&mut self, ctx: &egui::Context) -> (bool, bool) {
         let mut back = false;
-        let modal = widgets::dialog(ctx, "citmate_licenses", |ui| {
+        let modal = widgets::dialog(ctx, "citemate_licenses", |ui| {
             ui.set_width(780.);
             let close = ui
                 .horizontal(|ui| {

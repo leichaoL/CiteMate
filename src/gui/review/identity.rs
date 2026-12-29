@@ -1,6 +1,6 @@
 //! 跨次复查仅比较核查设置和问题证据。位置与当前文稿中的内部编号可以改变。
 use super::*;
-use citmate::{
+use citemate::{
     CandidateDifference, CandidateEvidence, CandidateHint, ComparedField, FieldEvidence,
     FormatRule, LookupSource,
 };

@@ -12,7 +12,7 @@ fn fullwidth_years_in_the_reader_exclude_long_numbers() {
 #[test]
 fn fifth_occurrence_is_reviewed_independently_and_can_be_undone() {
     let path=test_frame::manuscript("<w:p><w:r><w:t>已有论证（林远，2021）。林远（2021）也给出证明。</w:t></w:r></w:p><w:p><w:r><w:t>另外两处（林远，2021；林远，2021）。</w:t></w:r></w:p><w:p><w:r><w:t>详见林远〔2021：17–19〕。</w:t></w:r></w:p><w:p><w:r><w:t>时间为 2023 年 3 月。</w:t></w:r></w:p><w:p><w:r><w:t>参考文献</w:t></w:r></w:p><w:p><w:r><w:t>林远，2021，《虚构题名》，《示例学报》第1期。</w:t></w:r></w:p>");
-    let res = citmate::check_document(&path, &Default::default()).unwrap();
+    let res = citemate::check_document(&path, &Default::default()).unwrap();
     let stats = res.stats();
     let mut reader = Reader::default();
     reader.update(res.missing_citations(), false);

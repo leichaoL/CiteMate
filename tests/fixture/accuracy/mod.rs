@@ -1,6 +1,6 @@
 //! 按虚构文稿、原文范围和文末段落比较独立标注。只用正文段落，不混入真实稿。
 use super::{check_fixture, mini_docx, paragraph, CheckOptions, CheckResult};
-use citmate::{AuditKind, CitationStatus, LookupSource};
+use citemate::{AuditKind, CitationStatus, LookupSource};
 use std::{collections::BTreeMap, fmt::Debug};
 
 mod corpus;

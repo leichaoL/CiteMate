@@ -5,7 +5,7 @@ mod tests;
 
 use super::*;
 use base64::{engine::general_purpose::STANDARD, Engine};
-use citmate::{BibliographicRecord, LookupSource};
+use citemate::{BibliographicRecord, LookupSource};
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

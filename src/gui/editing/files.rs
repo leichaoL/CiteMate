@@ -141,7 +141,7 @@ fn stage(
         options.mode(0o600);
     }
     let mut staged = tempfile::Builder::new()
-        .prefix(".citmate-")
+        .prefix(".citemate-")
         .suffix(".tmp")
         .disable_cleanup(true)
         .make_in(target.parent().unwrap(), |path| options.open(path))
@@ -250,7 +250,7 @@ mod tests {
         let bytes = manuscript(2021);
         File::create_new(&input).unwrap().write_all(&bytes).unwrap();
         let options = Default::default();
-        let result = citmate::check_document(&input, &options).unwrap();
+        let result = citemate::check_document(&input, &options).unwrap();
         let version = version(&input).unwrap();
         (
             CheckedDocument {

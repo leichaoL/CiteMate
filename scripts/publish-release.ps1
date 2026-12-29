@@ -10,10 +10,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$src = Get-Item -LiteralPath (Join-Path $root 'target\release\citmate.exe')
+$src = Get-Item -LiteralPath (Join-Path $root 'target\release\citemate.exe')
 $dst = Join-Path $root '引文助手.exe'
 $folder = New-Item -ItemType Directory -Path (Join-Path $root ('verification\publish-' + [guid]::NewGuid()))
-$staged = Join-Path $folder.FullName 'citmate.exe'
+$staged = Join-Path $folder.FullName 'citemate.exe'
 if ($src.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw '发布产物必须是本次构建生成的常规文件。' }
 if ($TimestampUrl -and !$CertificateThumbprint) { throw '指定时间戳服务时需要明确指定签名证书。' }
 $metadata = & cargo metadata --manifest-path (Join-Path $root 'Cargo.toml') --locked --offline --no-deps --format-version 1
@@ -22,7 +22,7 @@ $version = ($metadata | ConvertFrom-Json).packages[0].version
 $info = $src.VersionInfo
 $name = [IO.Path]::GetFileNameWithoutExtension($dst)
 if ($info.FileVersion -ne $version -or $info.OriginalFilename -ne (Split-Path -Leaf $dst) -or
-    $info.InternalName -cne 'CitMate' -or $info.ProductName -ne $name -or $info.FileDescription -ne $name) {
+    $info.InternalName -cne 'CiteMate' -or $info.ProductName -ne $name -or $info.FileDescription -ne $name) {
     throw '程序版本、软件名称或文件名不匹配，请重新编译 Release。'
 }
 

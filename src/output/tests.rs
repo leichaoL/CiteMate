@@ -7,7 +7,7 @@ fn fixture() -> PathBuf {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
-        "citmate-output-{}-{id}-{}",
+        "citemate-output-{}-{id}-{}",
         std::process::id(),
         std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos()
     ));

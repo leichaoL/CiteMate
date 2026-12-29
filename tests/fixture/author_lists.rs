@@ -1,6 +1,6 @@
 //! 多人署名要核对每位具名作者，保留原文位置和双向关系。
 use super::{check_fixture, mini_docx, paragraph, CheckOptions, CheckResult};
-use citmate::CitationStatus;
+use citemate::CitationStatus;
 
 pub(super) fn check(body: &[&str], entries: &[&str]) -> CheckResult {
     let xml = body
@@ -250,12 +250,12 @@ fn review_marks_the_complete_multirun_byline() {
     assert_eq!(r.citations[0].candidate_reference_ids, [1]);
     assert!(r.references[0].used_by.is_empty());
     let out = path.with_extension("review.docx");
-    let info = citmate::write_review_docx(
+    let info = citemate::write_review_docx(
         &path,
         &out,
         &r,
         opts.revision_view,
-        citmate::HighlightPalette::default(),
+        citemate::HighlightPalette::default(),
         false,
         true,
     )
@@ -296,7 +296,7 @@ fn review_marks_the_complete_multirun_byline() {
     assert!(
         notes.contains("第 4 位作者不一致") && notes.contains("夏安") && notes.contains("徐风")
     );
-    let again = citmate::check_document(&out, &opts).unwrap();
+    let again = citemate::check_document(&out, &opts).unwrap();
     assert_eq!(again.stats(), r.stats());
     assert_eq!(again.citations[0].candidate_reference_ids, [1]);
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
@@ -306,7 +306,7 @@ fn review_marks_the_complete_multirun_byline() {
 #[test]
 fn a_journal_format_suggestion_requires_an_exact_fourth_author_before_replacement() {
     let opts = CheckOptions {
-        csl: citmate::CslMode::parse("经济研究").unwrap(),
+        csl: citemate::CslMode::parse("经济研究").unwrap(),
         ..Default::default()
     };
     for (last, other) in [("夏安", false), ("徐风", false), ("徐风", true)] {
@@ -330,9 +330,9 @@ fn a_journal_format_suggestion_requires_an_exact_fourth_author_before_replacemen
         let row = checked
             .rows
             .iter()
-            .find(|row| row.engine_kind() == Some(citmate::AuditKind::CslCitation))
+            .find(|row| row.engine_kind() == Some(citemate::AuditKind::CslCitation))
             .expect("英文逗号应触发期刊格式提示");
-        let edit = citmate::Replacement::citation(&checked, row);
+        let edit = citemate::Replacement::citation(&checked, row);
         if last == "夏安" {
             assert_eq!(checked.stats().matched, 0);
             assert!(row.citation_suggestion.is_some());
@@ -346,7 +346,7 @@ fn a_journal_format_suggestion_requires_an_exact_fourth_author_before_replacemen
             let edit = edit.unwrap();
             assert_eq!(edit.original, "林远、周宁、程海、徐风, 2010");
             assert_eq!(
-                citmate::preflight_replacements(&path, opts.revision_view, &[edit]).unwrap(),
+                citemate::preflight_replacements(&path, opts.revision_view, &[edit]).unwrap(),
                 [Ok(())]
             );
         }
@@ -498,8 +498,8 @@ fn leading_reference_numbers_do_not_end_the_author_field() {
         .concat();
         let source = mini_docx(&xml);
         for citation_style in [
-            citmate::CitationStyle::Auto,
-            citmate::CitationStyle::AuthorYear,
+            citemate::CitationStyle::Auto,
+            citemate::CitationStyle::AuthorYear,
         ] {
             let (r, _) = check_fixture(
                 &source,
