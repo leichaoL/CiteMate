@@ -12,14 +12,45 @@ static NOTICES: LazyLock<Notices> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../assets/licenses.json")).expect("内嵌组件声明格式错误")
 });
 
+#[derive(Default)]
 pub(super) struct About {
+    licenses: Option<LicenseView>,
+}
+
+impl About {
+    pub(super) fn show(&mut self, ctx: &egui::Context) -> bool {
+        if let Some(licenses) = &mut self.licenses {
+            let (close, back) = licenses.show(ctx);
+            if back {
+                self.licenses = None;
+            }
+            return close;
+        }
+        let modal = widgets::dialog(ctx, "about_citmate", |ui| {
+            ui.set_width(360.);
+            let close = widgets::read_only_title(ui, "关于引文助手");
+            ui.separator();
+            ui.strong(concat!("CitMate   ·   v", env!("CARGO_PKG_VERSION")));
+            ui.label("核查 Word 正文引文与文末参考文献的对应关系。");
+            ui.label("© 2026 CitMate contributors   ·   MITNC-1.0");
+            ui.add_space(6.);
+            if ui.add(widgets::button("查看许可")).clicked() {
+                self.licenses = Some(LicenseView::new());
+            }
+            close
+        });
+        modal.inner || modal.should_close()
+    }
+}
+
+struct LicenseView {
     entries: Vec<(&'static str, &'static str)>,
     selected: Option<usize>,
     query: String,
 }
 
-impl About {
-    pub(super) fn new() -> Self {
+impl LicenseView {
+    fn new() -> Self {
         let mut entries = vec![
             ("MITNC-1.0", include_str!("../../LICENSE")),
             ("citeproc-js", concat!(
@@ -106,17 +137,21 @@ impl About {
         });
     }
 
-    pub(super) fn show(&mut self, ctx: &egui::Context) -> bool {
-        let modal = widgets::dialog(ctx, "about_citmate", |ui| {
+    fn show(&mut self, ctx: &egui::Context) -> (bool, bool) {
+        let mut back = false;
+        let modal = widgets::dialog(ctx, "citmate_licenses", |ui| {
             ui.set_width(780.);
-            let close = widgets::read_only_title(ui, "关于引文助手");
-            ui.label(concat!(
-                "CitMate   ·   v",
-                env!("CARGO_PKG_VERSION"),
-                "   ·   Word 引文与参考文献核查"
-            ));
+            let close = ui
+                .horizontal(|ui| {
+                    widgets::dialog_title(ui, "许可与署名");
+                    widgets::dialog_actions(ui, |ui| {
+                        let close = ui.add(widgets::button("关闭")).clicked();
+                        back = ui.add(widgets::button("返回关于")).clicked();
+                        close
+                    })
+                })
+                .inner;
             ui.separator();
-            ui.strong("第三方许可");
             let height = (ctx.content_rect().height() - 240.).min(480.);
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
@@ -141,6 +176,6 @@ impl About {
             });
             close
         });
-        modal.inner || modal.should_close()
+        (modal.inner || modal.should_close(), back)
     }
 }

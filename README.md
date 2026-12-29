@@ -62,7 +62,7 @@ cargo clippy --locked --all-targets -- -D warnings
 
 CitMate 的原创代码、文档和应用图标采用 [MIT + NO CLAUDE 1.0（MITNC-1.0）](LICENSE)。这是一份源码可用许可。第 2 条排除 Anthropic 等特定对象，保留独立用户为自身目的选择工具的权利。复制和再分发时请保留版权声明、许可声明和排除条款。
 
-在 **更多 → 关于引文助手** 中可以离线查阅项目许可和第三方声明。第三方作品保留各自的许可。
+在 **更多 → 关于引文助手 → 查看许可** 中可以离线查阅项目许可和第三方声明。第三方作品保留各自的许可。
 
 - [Citation Style Language（CSL）项目](https://citationstyles.org/) 和 Zotero 中文社区的样式、语言文件、改编的目录及期刊样例按 [CC BY-SA 3.0](assets/csl/LICENSE-CC-BY-SA-3.0.txt) 分发。[资源说明](assets/csl/README.md)列出版本、作者和改编内容，样式来源及署名也可通过 `--list-csl` 查看。
 - citeproc-js 2.4.63（© 2009–2019 Frank Bennett）选用 [CPAL 1.0](assets/csl/LICENSE-citeproc-js.txt)。图形界面启动时按第 14 条和附录 B 显示署名。解压 [processor.zip](assets/csl/processor.zip) 可取得未经改动的 `citeproc_commonjs.js`、原始双许可声明和包信息，亦可下载[上游源码包](https://registry.npmjs.org/citeproc/-/citeproc-2.4.63.tgz)。

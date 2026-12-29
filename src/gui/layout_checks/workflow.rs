@@ -46,7 +46,11 @@ fn about_displays_offline_licenses_from_both_menus() {
             assert!(w.app.page_blocked());
             w.key(Modifiers::NONE, Key::F1);
             assert!(!w.app.show_help);
-            w.label("第三方许可");
+            w.label(concat!("CitMate   ·   v", env!("CARGO_PKG_VERSION")));
+            assert!(!w.shows("搜索组件") && !w.shows("citeproc-js"));
+            w.click("查看许可");
+            w.frame(vec![]);
+            w.label("许可与署名");
             w.label("MITNC-1.0");
             w.click("Ubuntu Light");
             w.scroll_text("UBUNTU FONT LICENCE");
@@ -55,11 +59,17 @@ fn about_displays_offline_licenses_from_both_menus() {
             assert!(text.height() > clip.height());
             w.wheel_at(clip.center(), egui::vec2(0., -260.));
             assert!(w.scroll_text("Common Public Attribution License").0.top() < text.top());
+            w.click("返回关于");
+            w.frame(vec![]);
+            w.label("查看许可");
+            assert!(!w.shows("搜索组件") && w.app.page_blocked());
             w.key(Modifiers::NONE, Key::Escape);
             w.frame(vec![]);
             assert!(!w.app.page_blocked() && w.app.session.screen == screen);
             w.click("更多");
             w.click("关于引文助手");
+            w.click("查看许可");
+            w.frame(vec![]);
             w.click("搜索组件");
             w.frame(vec![Event::Text("quickjs".into())]);
             w.frame(vec![]);
@@ -82,9 +92,14 @@ fn citeproc_attribution_is_visible_on_startup_and_only_opens_on_click() {
     for mode in [Theme::Light, Theme::Dark] {
         for (width, height) in [(920., 700.), (1080., 840.)] {
             let mut w = Window::setup(egui::vec2(width, height), mode, 18);
+            w.input(egui::RawInput {
+                time: Some(15.),
+                ..Default::default()
+            });
             w.frame(vec![]);
             let credit = w.label(CREDIT);
-            assert!(credit.top() > w.label("选择文稿").bottom());
+            let choose = w.label("选择文稿");
+            assert!(credit.top() > choose.bottom());
             assert!(!w
                 .output
                 .platform_output
@@ -119,6 +134,21 @@ fn citeproc_attribution_is_visible_on_startup_and_only_opens_on_click() {
             w.app.session.receiver = Some(rx);
             w.frame(vec![]);
             assert!(w.label(CREDIT).top() > w.label("核查中…").bottom());
+            w.input(egui::RawInput {
+                time: Some(20.9),
+                ..Default::default()
+            });
+            w.label(CREDIT);
+            w.input(egui::RawInput {
+                time: Some(21.1),
+                ..Default::default()
+            });
+            assert!(!w.shows(CREDIT));
+            w.app.session.path.clear();
+            w.app.session.receiver = None;
+            w.frame(vec![]);
+            assert!(!w.shows(CREDIT));
+            assert_eq!(w.label("选择文稿"), choose);
         }
     }
     let mut w = Window::results(
@@ -127,10 +157,14 @@ fn citeproc_attribution_is_visible_on_startup_and_only_opens_on_click() {
         Theme::Light,
         16,
     );
-    assert!(!w.shows(CREDIT));
     w.app.auto_started = true;
     w.frame(vec![]);
     w.label(CREDIT);
+    w.input(egui::RawInput {
+        time: Some(7.),
+        ..Default::default()
+    });
+    assert!(!w.shows(CREDIT));
 }
 
 #[test]

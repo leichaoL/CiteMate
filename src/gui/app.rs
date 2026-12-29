@@ -7,11 +7,20 @@ use super::*;
 use std::sync::mpsc::TryRecvError;
 use std::time::{Duration, Instant};
 
-// citeproc-js 的 CPAL 附录 B 要求图形界面启动时展示署名。
-fn citeproc_credit(ui: &mut egui::Ui) {
+// CPAL 第 14 条和附录 B 要求每次启动时展示署名。选稿页直接用按钮下的留白。
+fn startup_notice(ui: &mut egui::Ui, deadline: &mut Option<f64>, results: bool) {
+    let now = ui.input(|i| i.time);
+    let remaining = *deadline.get_or_insert(now + 6.) - now;
+    if remaining <= 0. {
+        return;
+    }
+    ui.ctx()
+        .request_repaint_after(Duration::from_secs_f64(remaining));
     let bounds = ui.available_rect_before_wrap();
     let line = bounds.with_min_y(bounds.bottom() - 28.);
-    ui.set_max_height(bounds.height() - line.height());
+    if results {
+        ui.set_max_height(bounds.height() - line.height());
+    }
     let mut footer = ui.new_child(
         egui::UiBuilder::new()
             .id_salt("citeproc-credit")
@@ -79,9 +88,12 @@ impl ReferenceCheckerApp {
         if self.page_blocked() {
             ui.disable();
         }
-        // 自动核查会直接切换到结果页，继续显示署名。
         if self.session.screen == AppScreen::Setup || self.auto_started {
-            citeproc_credit(ui);
+            startup_notice(
+                ui,
+                &mut self.startup_notice_until,
+                self.session.screen == AppScreen::Results,
+            );
         }
         match self.session.screen {
             AppScreen::Setup => {
