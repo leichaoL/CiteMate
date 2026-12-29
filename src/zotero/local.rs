@@ -43,7 +43,7 @@ fn parse(bytes: &[u8]) -> Result<Page> {
     };
     match status {
         "200" => {}
-        "403" => bail!("请在 Zotero 设置的「高级」中允许本机其他应用与 Zotero 通信，然后重试。"),
+        "403" => bail!("请在 Zotero 的「设置 → 高级」中开启本地 API，勾选「允许此计算机上的其他应用程序与 Zotero 通讯」后重试。"),
         "404" => bail!(
             "{} 未提供个人库接口（HTTP 404）。请使用支持本地 API v3 的 Zotero 7 或更高版本。",
             client()
@@ -76,7 +76,7 @@ const LIMIT: usize = 100;
 fn request(start: usize) -> Result<Page> {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, 23119));
     let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(3)).context(
-        "无法连接本机 Zotero（端口 23119）。请启动桌面端，在设置的「高级」中允许本机通信后重试。",
+        "无法连接本机 Zotero（端口 23119）。请启动 Zotero，并确认已在「设置 → 高级」中开启本地 API 后重试。",
     )?;
     stream.set_write_timeout(Some(Duration::from_secs(3)))?;
     stream.set_read_timeout(Some(Duration::from_secs(15)))?;
@@ -216,7 +216,7 @@ mod tests {
             assert_eq!(parse(raw.as_bytes()).unwrap().version, 8765);
         }
         for (status, api, expected) in [
-            (403, "", "高级"),
+            (403, "", "本地 API"),
             (404, "", "Zotero 7"),
             (501, "", "API v3"),
             (200, "", "未返回"),

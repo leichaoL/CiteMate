@@ -54,6 +54,9 @@ fn report() -> Report {
 }
 
 const SWITCH: &str = "连接本机 Zotero";
+const API_REMINDER: &str = "请确认已在 Zotero 中开启本地 API";
+const API_STEPS: &str =
+    "在 Zotero 的「设置 → 高级」中勾选「允许此计算机上的其他应用程序与 Zotero 通讯」。";
 const LOADING: &str = "正在核验个人库…";
 const LINK: &str = "在 Zotero 中查看";
 fn toggle(w: &mut Window) {
@@ -62,7 +65,16 @@ fn toggle(w: &mut Window) {
     w.click("应用设置");
     w.wheel(egui::vec2(0., -450.));
     w.control(egui::Role::CheckBox, SWITCH);
+    assert_eq!(w.shows(API_REMINDER), w.app.zotero_enabled);
     w.click(SWITCH);
+    if w.app.zotero_enabled {
+        let switch = w.control(egui::Role::CheckBox, SWITCH);
+        let reminder = w.label(API_REMINDER);
+        assert!(switch.right() < reminder.left() && switch.y_range().contains(reminder.center().y));
+        assert!(w.label(API_STEPS).top() > reminder.bottom());
+    } else {
+        assert!(!w.shows(API_REMINDER) && !w.shows(API_STEPS));
+    }
 }
 
 fn panel(w: &mut Window) -> &mut Panel {

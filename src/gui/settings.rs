@@ -270,7 +270,20 @@ impl ReferenceCheckerApp {
                             self.transparency_choice(ui);
                         });
                         group(ui, "文献库核验", self.display.transparency, |ui| {
-                            if checkbox(ui, &mut self.zotero_enabled, "连接本机 Zotero").changed() {
+                            let changed = ui.horizontal(|ui| {
+                                let changed = checkbox(ui, &mut self.zotero_enabled, "连接本机 Zotero").changed();
+                                if self.zotero_enabled {
+                                    ui.colored_label(p.accent, "请确认已在 Zotero 中开启本地 API");
+                                }
+                                changed
+                            }).inner;
+                            if self.zotero_enabled {
+                                let steps = ui.label("在 Zotero 的「设置 → 高级」中勾选「允许此计算机上的其他应用程序与 Zotero 通讯」。");
+                                if changed {
+                                    steps.scroll_to_me(None);
+                                }
+                            }
+                            if changed {
                                 if !self.zotero_enabled {
                                     if let Some(page) = &mut self.session.result {
                                         page.zotero = Default::default();
@@ -279,7 +292,7 @@ impl ReferenceCheckerApp {
                                 }
                                 self.save_preferences();
                             }
-                            ui.colored_label(p.text_dim, "建议使用 Zotero 7 或更高版本。在「设置 → 高级」允许本机通信，核验时保持运行。程序只读访问个人库。");
+                            ui.colored_label(p.text_dim, "建议使用 Zotero 7 或更高版本，核验时请保持 Zotero 运行。引文助手只读访问个人库。");
                         });
                         group(ui, "个人识别规则", self.display.transparency, |ui| {
                             self.correction_settings(ui)
