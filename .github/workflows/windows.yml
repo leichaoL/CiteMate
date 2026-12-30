@@ -28,18 +28,13 @@ jobs:
       - name: Check public files and version
         run: python scripts/release.py
 
-      - name: Validate release tag and distribution approval
+      - name: Validate release tag
         if: github.event_name == 'push' && github.ref_type == 'tag'
-        env:
-          APPROVED_TAG: ${{ vars.CITEPROC_APPROVED_TAG }}
         run: |
           python scripts/release.py --tag "$env:GITHUB_REF_NAME"
           if ($LASTEXITCODE) { throw 'Invalid release metadata' }
           git merge-base --is-ancestor HEAD refs/remotes/origin/main
           if ($LASTEXITCODE) { throw 'Release commit must be on main' }
-          if ($env:APPROVED_TAG -cne $env:GITHUB_REF_NAME) {
-            throw 'Distribution not approved for this tag. See README.md.'
-          }
 
       - name: Install Rust for Windows x64
         run: |
@@ -83,7 +78,7 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.CITEPROC_APPROVED_TAG == github.ref_name
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

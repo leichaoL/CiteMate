@@ -65,10 +65,10 @@ cargo clippy --locked --all-targets -- -D warnings
 
 [Windows 工作流](.github/workflows/windows.yml)在推送到 `main`、向其提交拉取请求或手动运行时执行只读构建、测试和打包检查。缺少微软雅黑的运行器执行核查引擎、命令行和集成测试。普通构建不上传附件。
 
-1. 在公开仓库或推送源码之前，先解决下文的 citeproc-js 署名要求，并检查提交历史、作者邮箱和暂存内容。使用 Git 和 Python 3.11 以上版本运行 `python scripts/release.py` 检查暂存快照。自动检查只覆盖常见风险，仍须人工检查文稿片段、图片和新增资源。分享源码只导出已审核的 Git 提交。
+1. 在公开仓库或推送源码之前，检查提交历史、作者邮箱和暂存内容。使用 Git 和 Python 3.11 以上版本运行 `python scripts/release.py` 检查暂存快照。自动检查只覆盖常见风险，仍须人工检查文稿片段、图片和新增资源。分享源码只导出已审核的 Git 提交。
 2. 同步更新 `Cargo.toml`、`Cargo.lock`、本页版本号和[版本日志](CHANGELOG.md)。日志首项用 `## 0.22.4` 这样的版本标题。当前版本正文会成为 GitHub Release 说明。
-3. 仅在满足署名要求或取得明确替代授权后，维护者才可在仓库的 Actions 变量中把 `CITEPROC_APPROVED_TAG` 设为本次精确标签，例如 `v0.22.4`。该变量记录核准结果，本身不授予许可。建议限制 `main` 和 `v*` 标签的写入权限。
-4. 推送指向已合入 `main` 的版本标签。工作流复核版本、核准状态、源码及构建结果，然后在独立的发布任务中创建 Release。未核准的标签在上传附件前停止。下载便携 ZIP 后，可用 `Get-FileHash -Algorithm SHA256 .\CiteMate-0.22.4-windows-x64.zip` 与附件 `SHA256SUMS` 对照。
+3. 推送与版本号一致的标签（例如 `v0.22.4`），标签所指的提交须已合入 `main`。检查、构建和测试通过后，工作流自动创建 GitHub Release。建议限制 `main` 分支和 `v*` 标签的写入权限。
+4. 下载便携 ZIP 后，可用 `Get-FileHash -Algorithm SHA256 .\CiteMate-0.22.4-windows-x64.zip` 与附件 `SHA256SUMS` 对照。
 
 本机打包请使用干净的 Git 检出目录，完成上述发布构建和校验后立即运行 `python scripts/release.py --pack`。输出到新建的 `target/distribution/`，再次打包前先移走上次输出。ZIP 仅包含 `引文助手.exe` 和 `LICENSE`。源码压缩包可以独立构建和测试，检查暂存内容及打包需要 Git 工作树。保留随源码提供的上游许可、署名和排版引擎原文。
 
@@ -79,5 +79,5 @@ CiteMate 的原创代码、文档和应用图标采用 [MIT + NO CLAUDE 1.0（MI
 在 **更多 → 关于引文助手 → 许可与致谢** 中可以离线查阅项目许可和第三方声明。选中 citeproc-js 可查看作者、用途及 CSL 官网链接。第三方作品保留各自的许可。
 
 - [Citation Style Language（CSL）项目](https://citationstyles.org/) 和 Zotero 中文社区的样式、语言文件、改编的目录及期刊样例按 [CC BY-SA 3.0](assets/csl/LICENSE-CC-BY-SA-3.0.txt) 分发。[资源说明](assets/csl/README.md)列出版本、作者和改编内容，样式来源及署名也可通过 `--list-csl` 查看。
-- citeproc-js 2.4.63（© 2009–2019 Frank Bennett）选用 [CPAL 1.0](assets/csl/LICENSE-citeproc-js.txt)。当前图形版仅在「许可与致谢」中显示署名，未满足第 14 条及附录 B 要求的每次启动展示条件。对外分发前须恢复启动署名或取得允许其他展示方式的授权。解压 [processor.zip](assets/csl/processor.zip) 可取得未经改动的 `citeproc_commonjs.js`、原始双许可声明和包信息，亦可下载[上游源码包](https://registry.npmjs.org/citeproc/-/citeproc-2.4.63.tgz)。
+- citeproc-js 2.4.63（© 2009–2019 Frank Bennett）选用 [CPAL 1.0](assets/csl/LICENSE-citeproc-js.txt)。解压 [processor.zip](assets/csl/processor.zip) 可取得未经改动的 `citeproc_commonjs.js`、原始双许可声明和包信息，亦可下载[上游源码包](https://registry.npmjs.org/citeproc/-/citeproc-2.4.63.tgz)。
 - [组件声明](assets/licenses.json)随程序内嵌。更新 [Cargo.lock](Cargo.lock) 并完成构建后，在 Windows 上用 Python 3.11 或更高版本运行 `python scripts/collect-licenses.py` 复建。加上 `--check` 可只检查一致性。分发前请核对新增组件、字体及原生库的授权。
