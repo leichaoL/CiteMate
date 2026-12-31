@@ -1,6 +1,6 @@
 [package]
 name = "citemate"
-version = "0.22.5"
+version = "0.22.6"
 edition = "2021"
 license-file = "LICENSE"
 description = "CiteMate（引文助手）核查 Word 正文引文与参考文献列表是否双向对应"
