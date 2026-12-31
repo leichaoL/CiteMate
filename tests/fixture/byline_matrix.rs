@@ -3,6 +3,33 @@ use super::author_lists::check;
 use citemate::CitationStatus::{Ambiguous, Matched, Missing};
 
 #[test]
+fn introductory_words_need_a_printed_team_before_extending_a_chinese_list() {
+    let team = "林远、周宁、陈禾，2020，《三人》。";
+    let pair = "周宁、陈禾，2020，《两人》。";
+    for cue in ["特别是", "包括", "可参考", "基于"] {
+        for list in ["林远，周宁和陈禾", "林远、周宁和陈禾"] {
+            let text = format!("{cue}{list}（2020）");
+            let r = check(&[&text], &[team, pair]);
+            assert_eq!(r.citations.len(), 1);
+            assert_eq!(r.citations[0].matched_reference_ids, [1], "{text}");
+            assert_eq!(r.citations[0].span, Some((cue.len(), text.len())), "{text}");
+            assert!(r.references[1].used_by.is_empty());
+        }
+    }
+    let r = check(
+        &[
+            "研究发现，周宁和陈禾（2020）。",
+            "基于调查，周宁和陈禾（2020）。",
+        ],
+        &[team, pair],
+    );
+    assert_eq!(r.citations.len(), 2);
+    assert!(r.citations.iter().all(|c| c.matched_reference_ids == [2]));
+    let r = check(&["特别是林远、周宁和陈禾（2020）。"], &[pair]);
+    assert!(r.references[0].used_by.is_empty());
+}
+
+#[test]
 fn nonstandard_joiners_cannot_turn_coauthors_into_a_solo_citation() {
     for (last, pair, solo) in [
         (
@@ -124,6 +151,90 @@ fn a_leading_surname_or_cue_needs_unambiguous_evidence() {
         assert_eq!(r.citations[1].matched_reference_ids, [1]);
         assert_eq!(r.citations[2].matched_reference_ids, [2]);
     }
+}
+
+#[test]
+fn printed_organization_numbers_survive_in_both_citation_forms() {
+    for (name, other, short) in [
+        (
+            "1000 Rivers Consortium",
+            "2000 Rivers Consortium",
+            "Rivers Consortium",
+        ),
+        (
+            "Census 13 Consortium",
+            "Census 15 Consortium",
+            "Census Consortium",
+        ),
+        (
+            "River Study Number 4",
+            "River Study Number 5",
+            "River Study Number",
+        ),
+    ] {
+        let numbered = format!("{name}. (2018). Maps.");
+        let plain = format!("{short}. (2018). Guide.");
+        let narrative = format!("We follow {name} (2018).");
+        let group = format!("({name}, 2018).");
+        let wrong = format!("({other}, 2018).");
+        let plain_cite = format!("({short}, 2018).");
+        let r = check(
+            &[&narrative, &group, &wrong, &plain_cite],
+            &[&numbered, &plain],
+        );
+        assert_eq!(r.citations.len(), 4, "{name}");
+        assert_eq!(
+            r.citations[0].span,
+            Some(("We follow ".len(), narrative.len() - 1)),
+            "{name}"
+        );
+        assert_eq!(r.citations[0].matched_reference_ids, [1], "{name}");
+        assert_eq!(r.citations[1].matched_reference_ids, [1], "{name}");
+        assert!(r.citations[2].matched_reference_ids.is_empty(), "{other}");
+        assert_eq!(r.citations[3].matched_reference_ids, [2], "{short}");
+        assert_eq!(r.references[0].used_by.len(), 2);
+        assert_eq!(r.references[1].used_by.len(), 1);
+        let missing = check(&[&narrative, &group], &[&plain]);
+        assert!(missing.references[0].used_by.is_empty(), "{name}");
+    }
+    let r = check(
+        &["Table 2 (2018). Study 1 (2018)."],
+        &["River Study Number 4 (2018). Report."],
+    );
+    assert!(r.citations.is_empty());
+}
+
+#[test]
+fn organization_numbers_that_look_like_years_preserve_real_year_lists() {
+    let plain = [
+        "River Study Number. (2010). Atlas.",
+        "River Study Number. (2018). Guide.",
+    ];
+    let r = check(
+        &[
+            "(Census 2000 Consortium, 2018).",
+            "(River Study Number 2010, 2018).",
+            "(River Study Number, 2010, 2018).",
+            "(Census 2001 Consortium, 2018).",
+        ],
+        &[
+            "Census 2000 Consortium. (2018). Maps.",
+            "Census, T. (2000). Lakes.",
+            "River Study Number 2010. (2018). Rivers.",
+            plain[0],
+            plain[1],
+        ],
+    );
+    assert_eq!(r.citations.len(), 5);
+    for (c, id) in r.citations.iter().zip([1, 3, 4, 5]) {
+        assert_eq!(c.matched_reference_ids, [id], "{}", c.raw);
+    }
+    assert!(r.citations[4].matched_reference_ids.is_empty());
+    assert!(r.references[1].used_by.is_empty());
+    let r = check(&["(River Study Number 2010, 2018)."], &plain);
+    assert_eq!(r.citations.len(), 2);
+    assert_eq!(r.citations[0].matched_reference_ids, [1]);
+    assert_eq!(r.citations[1].matched_reference_ids, [2]);
 }
 
 #[test]

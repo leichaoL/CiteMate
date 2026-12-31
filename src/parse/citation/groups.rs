@@ -232,7 +232,11 @@ pub(super) fn begins_word(text: &str, year: regex::Match<'_>) -> bool {
     year.as_str().ends_with(letter) && text[year.end()..].starts_with(letter)
 }
 
-pub(super) fn groups(segment: &str, fragment: bool) -> Vec<Group<'_>> {
+pub(super) fn groups<'a>(
+    segment: &'a str,
+    fragment: bool,
+    entries: &[super::ReferenceEntry],
+) -> Vec<Group<'a>> {
     let mut groups = Vec::new();
     let matches = year_matches(segment);
     // 2017Grove 不能按 2017g 匹配；2017g2017 的后一年也不能接在伪署名后。
@@ -248,6 +252,20 @@ pub(super) fn groups(segment: &str, fragment: bool) -> Vec<Group<'_>> {
     while let Some(first) = years.next() {
         let gap = &segment[cursor..first.start()];
         let initial = cursor == 0;
+        // 机构名中可能有四位编号。末尾编号与连续年份相似，须有文末全称佐证。
+        if initial
+            && years.peek().is_some_and(|next| {
+                let name = segment[..next.start()].trim_end_matches([',', '，', ' ']);
+                crate::parse::reference::numbered_group(name).is_some_and(|key| {
+                    !joins_years(&segment[first.end()..next.start()])
+                        || entries
+                            .iter()
+                            .any(|r| matches!(r.authors.as_slice(), [author] if *author == key))
+                })
+            })
+        {
+            continue;
+        }
         let bracket = gap
             .trim_end()
             .chars()

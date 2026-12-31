@@ -490,8 +490,21 @@ fn dated_byline(text: &str) -> Option<(Vec<String>, String)> {
     let (prefix, rest) = text.split_once('(')?;
     let year = DATE.captures(rest)?.get(1)?.as_str();
     let prefix = prefix.trim_end();
-    if prefix.contains(|c: char| c.is_ascii_digit()) {
-        let name = prefix.trim_end_matches('.');
+    if let Some(key) = numbered_group(prefix.trim_end_matches('.')) {
+        return Some((vec![key], year.to_ascii_lowercase()));
+    }
+    if &year[..4] < "1800" && !prefix.contains(|c: char| c.is_ascii_digit()) {
+        let byline = names::parse(prefix)?;
+        if byline.end == prefix.len() {
+            return Some((byline.keys(), year.to_ascii_lowercase()));
+        }
+    }
+    None
+}
+
+/// 正文与文末共用带编号的机构全称，普通人名仍按姓氏归一化。
+pub(super) fn numbered_group(name: &str) -> Option<String> {
+    if name.contains(|c: char| c.is_ascii_digit()) {
         // 大写单词加卷号也常见于续行，要求同时出现机构或协作项目的称谓。
         static GROUP: LazyLock<regex::Regex> = LazyLock::new(|| {
             regex::Regex::new(concat!(
@@ -517,12 +530,7 @@ fn dated_byline(text: &str) -> Option<(Vec<String>, String)> {
                 .filter(|c| c.is_alphanumeric())
                 .flat_map(char::to_lowercase)
                 .collect();
-            return Some((vec![key], year.to_ascii_lowercase()));
-        }
-    } else if &year[..4] < "1800" {
-        let byline = names::parse(prefix)?;
-        if byline.end == prefix.len() {
-            return Some((byline.keys(), year.to_ascii_lowercase()));
+            return Some(key);
         }
     }
     None

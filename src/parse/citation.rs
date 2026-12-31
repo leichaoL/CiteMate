@@ -219,6 +219,12 @@ pub(super) fn narrative_names(
     literal: bool,
     entries: &[ReferenceEntry],
 ) -> CitedNames {
+    if let Some(key) = super::reference::numbered_group(value) {
+        return CitedNames {
+            authors: vec![key],
+            ..Default::default()
+        };
+    }
     let parse = |text: &str| {
         if literal {
             name_list(normalize_text(text))
@@ -719,7 +725,7 @@ fn parse_author_year_citations(
     for part in &spans {
         for group in citation_segments(part.content)
             .into_iter()
-            .flat_map(|segment| groups::groups(segment, part.pair.is_none()))
+            .flat_map(|segment| groups::groups(segment, part.pair.is_none(), source.references))
         {
             // 使用原始切片偏移，保留全角标点与多字节字符边界。
             let a = group.text.as_ptr() as usize - paragraph.text.as_ptr() as usize;
@@ -787,15 +793,21 @@ fn parse_author_year_citations(
             .trim_end()
             .strip_suffix(']')
             .and_then(|s| s.rsplit_once('['));
-        let head = alias.map_or(before, |(name, _)| name);
-        let Some(captures) = narrative_author_re().captures(head) else {
-            continue;
-        };
-        let Some(authors_match) = captures.name("authors") else {
-            continue;
-        };
-        let (byline, literal) = byline::complete(head, authors_match, source.references);
-        let mut match_abs_start = start - before.len() + authors_match.end() - byline.len();
+        let head = alias.map_or(before, |(name, _)| name).trim_end();
+        let (printed, byline, literal) =
+            if let Some(name) = byline::numbered_at_end(head, source.references) {
+                (name, name, true)
+            } else {
+                let Some(authors) = narrative_author_re()
+                    .captures(head)
+                    .and_then(|c| c.name("authors"))
+                else {
+                    continue;
+                };
+                let (byline, literal) = byline::complete(head, authors, source.references);
+                (authors.as_str(), byline, literal)
+            };
+        let mut match_abs_start = start - before.len() + head.len() - byline.len();
         let byline = if let Some((_, short)) = alias {
             if !source.references.iter().any(|r| {
                 super::organization_at_end(byline, r) == Some(byline)
@@ -854,8 +866,8 @@ fn parse_author_year_citations(
             match_abs_start + strip_author_prefix_len(byline)
         };
         // 相邻两条叙述式引文的报告保留原文连接词。定位和高亮从实际姓名开始。
-        let reported = match authors_match.as_str().strip_suffix(byline) {
-            Some("和" | "与" | "及" | "以及") if !part.nested => authors_match.as_str(),
+        let reported = match printed.strip_suffix(byline) {
+            Some("和" | "与" | "及" | "以及") if !part.nested => printed,
             _ => byline,
         };
         for year in years {
@@ -867,11 +879,7 @@ fn parse_author_year_citations(
                 kind: "叙述式".to_owned(),
                 source_format: CitationFormat::AuthorYear,
                 authors: names.authors.clone(),
-                alternative_first: byline::alternative_first(
-                    authors_match.as_str(),
-                    &names.authors,
-                    prefix,
-                ),
+                alternative_first: byline::alternative_first(printed, &names.authors, prefix),
                 initials: names.initials.clone(),
                 year: Some(year),
                 et_al: names.et_al,

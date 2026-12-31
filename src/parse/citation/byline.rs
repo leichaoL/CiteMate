@@ -179,8 +179,10 @@ pub(super) fn introduced<'a>(text: &'a str, entries: &[ReferenceEntry]) -> Optio
         return Some(named);
     }
     // 只有文末确有同序名单才把行文逗号看作姓名分隔符。这里不使用年份。
-    if text.contains([',', '，']) {
-        if let Some(prefix) = INTRO.find(text) {
+    if text.contains([',', '，', '、']) {
+        static LIST_INTRO: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"^(?:特别是|包括|可参考|基于)\s*").unwrap());
+        if let Some(prefix) = INTRO.find(text).or_else(|| LIST_INTRO.find(text)) {
             if listed_first(text, entries) {
                 return Some(text);
             }
@@ -263,6 +265,31 @@ pub(super) fn listed_pair(
         if known(&names, entries) {
             return Some(names);
         }
+    }
+    None
+}
+
+// 文末的同名机构只帮助确定起点。正文的编号必须原样保留，即便文末只有无编号的一条。
+pub(super) fn numbered_at_end<'a>(head: &'a str, entries: &[ReferenceEntry]) -> Option<&'a str> {
+    let mut tail = head
+        .rsplit(|c: char| {
+            is_han(c)
+                || !(c.is_alphanumeric()
+                    || c.is_whitespace()
+                    || matches!(c, '-' | '&' | '’' | '\''))
+        })
+        .next()?
+        .trim_start();
+    while tail.contains(|c: char| c.is_ascii_digit()) {
+        if let Some(key) = crate::parse::reference::numbered_group(tail) {
+            let letters = key.chars().filter(|c| c.is_alphabetic());
+            if entries.iter().any(|r| {
+                matches!(r.authors.as_slice(), [first] if first.chars().filter(|c| c.is_alphabetic()).eq(letters.clone()))
+            }) {
+                return Some(tail);
+            }
+        }
+        tail = tail.split_once(char::is_whitespace)?.1.trim_start();
     }
     None
 }
