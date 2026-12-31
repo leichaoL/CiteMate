@@ -173,14 +173,58 @@ pub(crate) fn run_cli(arguments: &[String]) -> Result<i32, String> {
     Err("核查任务意外结束。".to_owned())
 }
 
-pub(crate) fn print_help() {
-    println!("  --zotero <文稿.docx>　独立只读核验本机 Zotero 个人库，向标准输出写入 JSON");
-    println!("{APP_NAME}\n\n直接运行将启动图形界面。\n\n自动化检查：\n  {APP_NAME}.exe --check <文稿.docx> [--report <报告.csv>] [--highlight-docx <高亮稿.docx>] [--no-csv] [--csl <样式>]\n  --report 指定 CSV 时可替换预检时已有的同名报告，自动命名只新建\n  --search-csl <期刊名或 ISSN>  离线搜索并输出 CSV。--list-csl 列出全部样式\n  --csl 可使用 zh:金融研究 或 intl:apa 等样式键，也可用 recommend、apa、gb-author-date、gb-numeric、journal-of-finance、the-quarterly-journal-of-economics、nature、science、ieee 或本地 .csl 文件\n  --highlight-docx 生成分色高亮 DOCX（绿=已匹配，黄=近似/歧义/候选，红=缺失或未被引用）\n  --issues-only    仅高亮问题引文\n  --comment-scope <all|links|format>  选择全部、对应或格式批注\n  --comments       在高亮副本中为正文引文和文末问题加入 Word 批注\n  --no-csv         不生成 CSV，仅输出高亮 DOCX（需配合 --highlight-docx）");
+pub(crate) fn help(program: &str) -> String {
+    let name = Path::new(program).file_name().unwrap().to_string_lossy();
+    // PowerShell 单引号字符串中，两个连续的单引号表示文件名中的一个单引号。
+    let exe = name.replace('\'', "''");
+    let version = env!("CARGO_PKG_VERSION");
+    format!(
+        r"{APP_NAME} {version}
+
+直接运行打开图形界面。在程序目录中用 PowerShell 核查文稿
+
+  & '.\{exe}' --check '文稿.docx' | Out-Host
+  & '.\{exe}' --check '文稿.docx' --highlight-docx '核对稿.docx' --comments --no-csv | Out-Host
+
+核查与导出
+  --check <文稿.docx>          核查并在原稿旁新建 CSV 明细
+  --report <报告.csv>          指定 CSV 路径，已有同名报告会被覆盖
+  --highlight-docx <副本.docx> 新建高亮 Word 副本
+  --issues-only               仅高亮问题引文，文末未引用条目仍标红
+  --comments                  在副本中为正文和文末的问题添加批注
+  --comment-scope <范围>       添加批注，可选 all（全部）、links（对应）或 format（格式）
+  --no-csv                    跳过 CSV 输出
+  --csl <样式>                 使用样式键（如 zh:金融研究、intl:apa）或本地 .csl 文件
+                              也可选 recommend、apa、gb-author-date、gb-numeric、nature、
+                              science、ieee、journal-of-finance、the-quarterly-journal-of-economics
+
+单独使用
+  --search-csl <刊名或 ISSN>   搜索内置期刊样式，输出 CSV
+  --list-csl                  列出样式键和来源，输出 CSV
+  --zotero <文稿.docx>         只读核验本机 Zotero 个人库，输出 JSON
+  -h, --help                  显示帮助
+
+--check 退出码为 0（无错误级问题）、1（有错误级问题）或 2（处理失败）。"
+    )
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{report_destination, run_cli, Path};
+    use super::{help, report_destination, run_cli, Path};
+
+    #[test]
+    fn powershell_examples_use_only_the_quoted_program_name() {
+        for name in ["CiteMate-x64.exe", "引文助手.exe", "论文 '第三稿'.exe"] {
+            let out = help(&format!("文稿目录/工具/{name}"));
+            let invocation = format!(r"& '.\{}' --check '文稿.docx'", name.replace('\'', "''"));
+            let examples: Vec<_> = out.lines().filter(|s| s.contains(&invocation)).collect();
+            assert_eq!(examples.len(), 2);
+            // 连续粘贴执行，只有第一条创建带时间戳的 CSV。
+            assert!(!examples[0].contains("--no-csv"));
+            assert!(examples[1].contains("--comments --no-csv"));
+            assert!(!out.contains("文稿目录") && !out.contains("工具/"));
+        }
+    }
 
     #[test]
     fn zotero_never_falls_through_to_exports() {

@@ -38,7 +38,7 @@ fn main() -> eframe::Result {
         .iter()
         .any(|argument| argument == "--help" || argument == "-h")
     {
-        cli::print_help();
+        println!("{}", cli::help(&arguments[0]));
         return Ok(());
     }
     gui::run()
