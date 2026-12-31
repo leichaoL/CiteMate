@@ -208,6 +208,7 @@ fn action_labels_and_status_text_contrast_with_their_fills() {
             (p.status_ink(p.success), p.success_soft),
             (p.status_ink(p.warning), p.warning_soft),
             (p.status_ink(p.error), p.error_soft),
+            (p.status_ink(p.accent), p.info_soft),
             (p.accent, p.card),
         ] {
             assert_legible(ink, fill);

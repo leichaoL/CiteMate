@@ -721,33 +721,27 @@ impl Desk {
                     continue;
                 };
                 let r = &self.now.issues[first];
+                let count = g.reviewed(&self.now.issues);
+                let total = g.members.len();
                 let label = if g.format {
-                    let count = g
-                        .members
-                        .iter()
-                        .filter(|&&k| self.now.issues[k].checked)
-                        .count();
                     let rule = res.rows[r.row_index].format_description();
-                    format!("{} · {count}/{}　{rule}", r.status, g.members.len())
+                    format!("{} · {count}/{total}　{rule}", r.status)
                 } else {
                     let mut text = format!("{}　{}", checklist::problem(res, r), r.raw);
                     if let Some(context) = widgets::source_context(&r.section, &r.location) {
                         text.push_str(&format!("　{context}"));
                     }
-                    if g.members.len() > 1 {
-                        format!(
-                            "候选对照 · {} 处正文与 1 条文献　{text}",
-                            g.members.len() - 1
-                        )
+                    if total > 1 {
+                        let mut label = format!("候选对照 · {} 处正文与 1 条文献", total - 1);
+                        if count > 0 && count < total {
+                            label.push_str(&format!(" · 已复核 {count}/{total}"));
+                        }
+                        format!("{label}　{text}")
                     } else {
                         text
                     }
                 };
-                let mark = if g.members.iter().all(|&k| self.now.issues[k].checked) {
-                    "已复核 · "
-                } else {
-                    ""
-                };
+                let mark = if count == total { "已复核 · " } else { "" };
                 list.push((i, format!("{mark}{label}")));
             }
         } else if changes {

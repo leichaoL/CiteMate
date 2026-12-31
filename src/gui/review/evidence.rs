@@ -330,12 +330,19 @@ pub(super) fn guidance(res: &CheckResult, r: &Issue, paired: bool) -> Option<Str
     Some(action)
 }
 
-pub(super) fn excerpt(ui: &mut egui::Ui, res: &CheckResult, r: &Issue, paired: bool) {
+pub(super) enum Source {
+    Single,
+    Primary,
+    Related,
+}
+
+pub(super) fn excerpt(ui: &mut egui::Ui, res: &CheckResult, r: &Issue, source: Source) {
     if let Some(b) = comparison::for_issue(res, r) {
         comparison::original(ui, b);
         return;
     }
     let row = &res.rows[r.row_index];
+    let paired = !matches!(source, Source::Single);
     let label = if r.uncited() && paired {
         "文末候选"
     } else if row.category() == Some(RowCategory::Reference) {
@@ -357,7 +364,9 @@ pub(super) fn excerpt(ui: &mut egui::Ui, res: &CheckResult, r: &Issue, paired: b
                 if let Some(context) = widgets::source_context(&r.section, &r.location) {
                     ui.small(context);
                 }
-                ui.label(egui::RichText::new(hint).color(p.accent));
+                if !(r.uncited() && matches!(source, Source::Related)) {
+                    ui.label(egui::RichText::new(hint).color(p.accent));
+                }
             }
             if let Some(id) = row.citation_id {
                 let cite = &res.citations[id - 1];
@@ -659,7 +668,7 @@ mod tests {
         original: &str,
     ) -> String {
         let output = crate::gui::test_frame::ui(ctx.clone(), egui::RawInput::default(), |root| {
-            egui::CentralPanel::default().show(root, |ui| excerpt(ui, res, issue, true));
+            egui::CentralPanel::default().show(root, |ui| excerpt(ui, res, issue, Source::Primary));
         });
         let job = output
             .shapes

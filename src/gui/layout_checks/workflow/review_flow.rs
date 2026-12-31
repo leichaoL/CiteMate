@@ -252,6 +252,55 @@ fn assert_first_marker(w: &Window, reviewed: bool) {
 }
 
 #[test]
+fn compact_list_keeps_the_candidate_year_visible_above_the_full_reference() {
+    let doc = exercise_window(&exercise_manuscript(EXERCISE)).checked_document();
+    let entry = &doc.result.references[1];
+    for theme in [Theme::Light, Theme::Dark] {
+        let w = Window::results(&doc, egui::vec2(920., 700.), theme, 18);
+        let cell = w
+            .output
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.job.text.starts_with("候选　") => Some(t),
+                _ => None,
+            })
+            .unwrap();
+        let visible: String = cell.galley.rows[0].glyphs.iter().map(|g| g.chr).collect();
+        assert!(visible.starts_with("候选　林远（2020）"), "{visible}");
+        assert!(cell
+            .galley
+            .job
+            .text
+            .contains("图书借阅与到访人次的分别统计"));
+        w.label(&entry.text);
+        assert_eq!(w.checked_document().result.stats(), doc.result.stats());
+    }
+}
+
+#[test]
+fn format_progress_counts_every_occurrence_when_pending_only() {
+    let file = exercise_manuscript(
+        "研究[1, 2, 3]。另见[2, 3, 4]。还有[2]。\n参考文献\n[1] 甲\n[2] 乙\n[3] 丙\n[4] 丁",
+    );
+    let mut w = Window::setup(egui::vec2(920., 700.), Theme::Light, 18);
+    w.app.form.csl = CslMode::parse("gb-numeric").unwrap();
+    w.drop_manuscript(&file);
+    w.click("开始核查");
+    let doc = w.checked_document();
+    w.label("0/2 处");
+    w.label("0/4 处");
+    w.key(Modifiers::NONE, Key::Space);
+    w.label("1/2 处");
+    w.click("只看待复核");
+    w.label("1/2 处");
+    w.label("0/4 处");
+    w.click("撤销");
+    w.label("0/2 处");
+    assert_eq!(doc.version, crate::job::version(&file).unwrap());
+}
+
+#[test]
 fn only_a_fully_reviewed_group_gets_a_drawn_checkmark() {
     let doc = exercise_window(&exercise_manuscript(EXERCISE)).checked_document();
     for theme in [Theme::Light, Theme::Dark] {
@@ -260,6 +309,9 @@ fn only_a_fully_reviewed_group_gets_a_drawn_checkmark() {
         w.app.desk.update(&doc);
         w.frame(vec![]);
         assert_first_marker(&w, false);
+        assert!(w.label("年份不同").right() < w.label("2 条").left());
+        assert!(!w.shows("这条文献仍是候选，请和同组引文核对出处。"));
+        w.label("文末候选");
         w.click("查看变化");
         w.click("标为已复核");
         let (row, visible) = w.scroll_text("已复核 · 缺失条目");
@@ -275,12 +327,33 @@ fn only_a_fully_reviewed_group_gets_a_drawn_checkmark() {
         assert_eq!(counter(&w).1, 4);
         w.click("返回问题");
         w.label("全稿已复核 1 / 4 条");
+        w.label("已复核 1/2");
+        let p = theme::for_theme(theme);
+        assert!(w.output.shapes.iter().any(|s| {
+            matches!(&s.shape, egui::Shape::Text(t)
+                if t.galley.job.text == "已复核 1/2"
+                && t.galley.job.sections[0].format.color == p.status_ink(p.accent))
+        }));
+        let tree = w.output.platform_output.accesskit_update.as_ref().unwrap();
+        assert!(tree
+            .nodes
+            .iter()
+            .any(|(_, node)| node.role() == egui::Role::Button
+                && node.label().is_some_and(
+                    |name| name.starts_with("候选对照") && name.contains("已复核 1/2")
+                )));
         assert_first_marker(&w, false);
         w.click("整组标为已复核");
         w.label("全稿已复核 2 / 4 条");
+        assert!(!w.shows("已复核 1/2"));
         assert_first_marker(&w, true);
         w.click("撤销");
         w.label("全稿已复核 1 / 4 条");
+        w.label("已复核 1/2");
         assert_first_marker(&w, false);
+        w.click("只看待复核");
+        w.label("已复核 1/2");
+        w.label("这条文献仍是候选，请和同组引文核对出处。");
+        assert_eq!(w.checked_document().result.stats(), doc.result.stats());
     }
 }

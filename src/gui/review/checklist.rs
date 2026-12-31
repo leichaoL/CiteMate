@@ -41,19 +41,45 @@ pub(super) fn problem(res: &CheckResult, r: &Issue) -> String {
     issue_label(r).to_owned()
 }
 
-fn reference_preview(entry: &citemate::ReferenceEntry) -> String {
-    if let Some(year) = entry.year.as_deref() {
-        if let Some((start, _)) = entry.text.split_once(year) {
-            let authors = start.trim_end_matches(['，', ',', ' ', '（', '(', '．', '.']);
-            if !authors.is_empty()
-                && authors.chars().count() <= 28
-                && !authors.contains(['《', '。'])
-            {
-                return format!("{authors}（{year}）");
-            }
+fn reference_preview(res: &CheckResult, id: usize) -> String {
+    let entry = &res.references[id - 1];
+    let (None, Some(year)) = (entry.number, entry.year.as_deref()) else {
+        return entry.text.clone();
+    };
+    let Some((before_year, after_year)) = entry.text.split_once(year) else {
+        return entry.text.clone();
+    };
+    // 机构名里的编号也可能与出版年相同，不能按第一个年份截断署名。
+    if after_year.contains(year) {
+        return entry.text.clone();
+    }
+    // 题名可能排在年份前。保留稿件里的署名和首字母，避免长题名把年份挤出清单。
+    let book = &res.bibliography[id - 1];
+    let mut start = before_year;
+    if let Some(title) = book.title.as_deref() {
+        let Some((before_title, rest)) = entry.text.split_once(title) else {
+            return entry.text.clone();
+        };
+        if rest.contains(title) || title.contains(year) {
+            return entry.text.clone();
+        }
+        if before_title.len() < before_year.len() {
+            start = before_title.trim_end_matches(['《', '“', '"']);
         }
     }
-    entry.text.clone()
+    let mut authors = start.trim_end_matches(['，', ',', ' ', '（', '(', '．', '：', ':']);
+    if book.chinese {
+        authors = authors.trim_end_matches('.');
+    }
+    if authors.is_empty() || authors.chars().count() > 28 || authors.contains(['《', '。']) {
+        return entry.text.clone();
+    }
+    let mut preview = format!("{authors}（{year}）");
+    if let Some(title) = &book.title {
+        preview.push('　');
+        preview.push_str(title);
+    }
+    preview
 }
 
 impl Desk {
@@ -90,17 +116,13 @@ impl Desk {
         };
         let r = &issues[first];
         let row = &res.rows[r.row_index];
-        let mut problem = problem(res, r);
+        let problem = problem(res, r);
         let mut raw = r.raw.clone();
         let mut reference;
         if group.format {
-            if members.len() > 1 {
-                let done = members.iter().filter(|&&i| issues[i].checked).count();
-                problem = format!("{}　{done}/{} 处", r.status, members.len());
-            }
             reference = row.format_description();
         } else if row.kind() == Some(AuditKind::Reference(ReferenceStatus::Uncited)) {
-            reference = reference_preview(&res.references[row.single_reference_id().unwrap() - 1]);
+            reference = reference_preview(res, row.single_reference_id().unwrap());
             raw.clear();
             if let Some(other) = members.iter().map(|&i| &issues[i]).find(|x| !x.uncited()) {
                 raw = other.raw.clone();
@@ -109,9 +131,7 @@ impl Desk {
         } else if let Some(id) = row.citation_id {
             let candidates = &res.citations[id - 1].candidate_reference_ids;
             match candidates.as_slice() {
-                [only] => {
-                    reference = format!("候选　{}", reference_preview(&res.references[*only - 1]))
-                }
+                [only] => reference = format!("候选　{}", reference_preview(res, *only)),
                 [] => reference = r.related.clone(),
                 many => reference = format!("{} 条候选文献", many.len()),
             }
@@ -156,7 +176,7 @@ impl Desk {
             let (header, _) = ui.allocate_exact_size(egui::vec2(w, 32.), egui::Sense::hover());
             ui.painter().rect_filled(header, 9., glass::detail_fill(ui));
             let titles = ["问题", "正文引文", "文末文献或格式要求"];
-            draw_cells(ui, header, titles, 13., Marker::Header);
+            draw_cells(ui, header, titles, 13., Marker::Header, None);
             scroll.show_rows(ui, row_h, list.len(), |ui, range| {
                 let current = self.selected;
                 for index in range {
@@ -172,22 +192,34 @@ impl Desk {
                         );
                     }
                     let cells = self.columns(res, *id, &q);
-                    let members = &self.groups[*id].members;
-                    let marker = if members.iter().all(|&i| self.now.issues[i].checked) {
+                    let group = &self.groups[*id];
+                    let done = group.reviewed(&self.now.issues);
+                    let total = group.members.len();
+                    let marker = if done == total {
                         Marker::Reviewed
                     } else {
-                        let index = self.first_visible(&self.groups[*id], &q).unwrap();
+                        let index = self.first_visible(group, &q).unwrap();
                         Marker::Issue(widgets::status_color(
                             p,
                             &res.rows[self.now.issues[index].row_index],
                         ))
                     };
+                    let badge = (total > 1).then(|| {
+                        if group.format {
+                            format!("{done}/{total} 处")
+                        } else if done > 0 && done < total {
+                            format!("已复核 {done}/{total}")
+                        } else {
+                            format!("{total} 条")
+                        }
+                    });
                     draw_cells(
                         ui,
                         rect,
                         cells.each_ref().map(String::as_str),
                         self.reading.max(14) as f32,
                         marker,
+                        badge.as_deref(),
                     );
                     if response.clicked() {
                         if !selected {
@@ -222,7 +254,14 @@ impl Desk {
                         self.reading_style(ui);
                         let paired = ids.len() > 1;
                         for &i in &ids {
-                            evidence::excerpt(ui, res, &self.now.issues[i], paired);
+                            let source = if !paired {
+                                evidence::Source::Single
+                            } else if i == primary {
+                                evidence::Source::Primary
+                            } else {
+                                evidence::Source::Related
+                            };
+                            evidence::excerpt(ui, res, &self.now.issues[i], source);
                         }
 
                         ui.add_space(4.);
@@ -317,7 +356,14 @@ enum Marker {
     Reviewed,
 }
 
-fn draw_cells(ui: &egui::Ui, rect: egui::Rect, cells: [&str; 3], size: f32, marker: Marker) {
+fn draw_cells(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    cells: [&str; 3],
+    size: f32,
+    marker: Marker,
+    badge: Option<&str>,
+) {
     let p = palette(ui);
     let header = matches!(marker, Marker::Header);
     let center = rect.left_center() + egui::vec2(16., 0.);
@@ -328,13 +374,20 @@ fn draw_cells(ui: &egui::Ui, rect: egui::Rect, cells: [&str; 3], size: f32, mark
         }
         Marker::Reviewed => widgets::checkmark(ui, center, p.status_ink(p.success)),
     }
-    let edges = [0., 0.24, 0.56, 1.];
+    let problem = (rect.width() * 0.20).clamp(218., 270.);
+    let citation = (rect.width() * 0.26).clamp(212., 380.);
+    let edges = [0., problem, problem + citation, rect.width()];
+    let badge_ink = p.status_ink(p.accent);
+    let badge = badge.map(|text| {
+        ui.painter()
+            .layout_no_wrap(text.into(), egui::FontId::proportional(13.), badge_ink)
+    });
     for (i, text) in cells.iter().enumerate() {
-        let mut left = rect.left() + rect.width() * edges[i] + 12.;
-        let mut width = rect.width() * (edges[i + 1] - edges[i]) - 22.;
-        if i == 0 && !header {
-            left += 16.;
-            width -= 16.;
+        let inset = if i == 0 { 28. } else { 12. };
+        let left = rect.left() + edges[i] + inset;
+        let mut width = edges[i + 1] - edges[i] - inset - 10.;
+        if let (0, Some(g)) = (i, &badge) {
+            width -= g.size().x + 22.;
         }
         let color = if header { p.text_dim } else { p.text };
         let mut job = egui::text::LayoutJob::simple_singleline(
@@ -345,8 +398,67 @@ fn draw_cells(ui: &egui::Ui, rect: egui::Rect, cells: [&str; 3], size: f32, mark
         job.wrap = egui::text::TextWrapping::truncate_at_width(width);
         let galley = ui.painter().layout_job(job);
         let start = egui::pos2(left, rect.center().y - galley.size().y / 2.);
+        if let (0, Some(g)) = (i, &badge) {
+            let chip = egui::Rect::from_min_size(
+                egui::pos2(left + galley.size().x + 8., rect.center().y - 11.),
+                egui::vec2(g.size().x + 14., 22.),
+            );
+            ui.painter().rect_filled(chip, 6., p.info_soft);
+            ui.painter()
+                .galley(chip.center() - g.size() / 2., g.clone(), badge_ink);
+        }
         ui.painter().galley(start, galley, color);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn list_preview_keeps_the_printed_byline_and_ambiguous_entries_intact() {
+    let mut doc = super::behavior::check(
+        &[
+            "See Smith (2019).",
+            "References",
+            "Smith, J. (2020). Alpha. Journal of Reading, 2(1), 1-8.",
+        ],
+        CslMode::Off,
+    );
+    let res = &mut doc.result;
+    assert_eq!(reference_preview(res, 1), "Smith, J.（2020）　Alpha");
+    for (text, title) in [
+        ("林远. 2020 年度回顾[J]. 学报, 2020.", "2020 年度回顾"),
+        ("林远. 读书[J]. 读书, 2020.", "读书"),
+        ("林远，2020，《春山》。", "题名已修正"),
+    ] {
+        res.references[0].text = text.into();
+        res.bibliography[0].title = Some(title.into());
+        assert_eq!(reference_preview(res, 1), text);
+    }
+    let numbered = super::behavior::check(
+        &["参见[2]。", "参考文献", "[1] 林远，2020，《春山》。"],
+        CslMode::Off,
+    );
+    let res = &numbered.result;
+    assert_eq!(reference_preview(res, 1), res.references[0].text);
+}
+
+#[cfg(test)]
+#[test]
+fn organization_number_equal_to_publication_year_keeps_the_entire_candidate() {
+    let entry = "Census 2000 Consortium. (2000). Maps.";
+    let doc = super::behavior::check(
+        &["(Census 2000 Consortium, 2001).", "References", entry],
+        CslMode::Off,
+    );
+    let r = &doc.result;
+    assert_eq!(r.references[0].year.as_deref(), Some("2000"));
+    assert_eq!(r.citations[0].candidate_reference_ids, [1]);
+    assert!(r.references[0].used_by.is_empty());
+    let mut desk = Desk::default();
+    desk.update(&doc);
+    assert_eq!(desk.columns(r, 0, "")[2], format!("候选　{entry}"));
+    let stats = r.stats();
+    assert_eq!((stats.matched, stats.missing, stats.uncited), (0, 1, 1));
+    assert_eq!(doc.version, crate::job::version(&doc.input).unwrap());
 }
 
 #[cfg(test)]

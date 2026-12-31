@@ -106,7 +106,7 @@ impl Desk {
         let p = palette(ui);
         let kind = self.change_kind(i);
         let (ink, fill) = match kind {
-            ChangeFilter::Added => (p.accent, p.info_soft),
+            ChangeFilter::Added => (p.status_ink(p.accent), p.info_soft),
             ChangeFilter::Kept => (p.status_ink(p.warning), p.warning_soft),
             ChangeFilter::Gone => (p.text_dim, p.divider),
             ChangeFilter::All => unreachable!(),

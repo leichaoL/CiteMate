@@ -99,7 +99,7 @@ pub const LIGHT: ThemeColors = ThemeColors {
 impl ThemeColors {
     /// 小字适当靠近正文色，状态图例和 Word 底纹保留原色。
     pub fn status_ink(&self, color: Color32) -> Color32 {
-        if [self.success, self.warning, self.error].contains(&color) {
+        if [self.success, self.warning, self.error, self.accent].contains(&color) {
             color.lerp_to_gamma(self.text, 0.36)
         } else {
             color

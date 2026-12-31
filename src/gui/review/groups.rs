@@ -8,6 +8,13 @@ pub(super) struct Group {
     pub(super) members: Vec<usize>,
 }
 
+impl Group {
+    // 筛选只决定显示哪一条，复核进度始终按整组计算。
+    pub(super) fn reviewed(&self, issues: &[Issue]) -> usize {
+        self.members.iter().filter(|&&i| issues[i].checked).count()
+    }
+}
+
 pub(super) fn collect(result: &CheckResult) -> Vec<Group> {
     let rows: Vec<_> = result.rows.iter().filter(|r| r.needs_review()).collect();
     let uncited: std::collections::HashSet<_> = rows
