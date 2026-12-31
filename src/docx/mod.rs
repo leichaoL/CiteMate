@@ -38,7 +38,7 @@ pub(crate) fn read_archive_text(
     Ok(Some(text))
 }
 
-/// 返回正文开头最多 8 个非空段落，按核查所用修订视图读取，不提取脚注或尾注。
+/// 预览正文开头最多 16 个非空段落、1,200 字，按所选修订视图读取，不含脚注与尾注。
 pub fn preview_document(path: &Path, view: RevisionView) -> Result<Vec<String>> {
     let mut archive = open_archive(path)?;
     let mut lines = Vec::new();
@@ -56,7 +56,7 @@ pub fn preview_document(path: &Path, view: RevisionView) -> Result<Vec<String>> 
             }
             remaining -= text.chars().count();
             lines.push(text.to_owned());
-            if lines.len() == 8 || remaining == 0 {
+            if lines.len() == 16 || remaining == 0 {
                 break;
             }
         }

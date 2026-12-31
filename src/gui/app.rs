@@ -318,6 +318,11 @@ impl ReferenceCheckerApp {
         if self.checking() || self.export.running() {
             return;
         }
+        // 快捷键先于选稿页处理。同一帧的 Ctrl+Enter 或 Ctrl+O 不应作用于旧文稿。
+        if self.session.screen == AppScreen::Setup && ctx.input(|i| !i.raw.dropped_files.is_empty())
+        {
+            return;
+        }
         if self.can_export() && key(Modifiers::CTRL, Key::S) {
             self.export.open();
             return;

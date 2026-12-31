@@ -233,6 +233,39 @@ fn preview_reads_visible_opening_without_changing_the_document() {
 }
 
 #[test]
+fn short_preview_includes_the_bibliography_but_stays_bounded() {
+    let preview = |lines: &[&str]| {
+        let text = lines.iter().map(|s| paragraph(s)).collect::<String>();
+        let bytes = mini_docx(&text);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("预览.docx");
+        std::fs::write(&path, &bytes).unwrap();
+        let version = std::fs::metadata(&path).unwrap().modified().unwrap();
+        let opening = citemate::preview_document(&path, RevisionView::Final).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().modified().unwrap(),
+            version
+        );
+        opening
+    };
+    let lines = include_str!("fixture/author-review.txt")
+        .lines()
+        .collect::<Vec<_>>();
+    assert_eq!(preview(&lines), lines);
+    let mut short = vec!["正文"; 15];
+    short.extend([" ", "第十六段"]);
+    let whole = preview(&short);
+    assert_eq!(whole.len(), 16);
+    assert_eq!(whole.last().unwrap(), "第十六段");
+    short.push("不在预览内");
+    assert_eq!(preview(&short), whole);
+    let opening = "字".repeat(1199);
+    assert_eq!(preview(&[&opening, "末"]), [opening.as_str(), "末"]);
+    assert_eq!(preview(&[&opening, "末尾"]), [opening.as_str(), "末…"]);
+}
+
+#[test]
 fn fixture_csl_narrative_spaces_preserve_positions() {
     for phrase in ["张三等（2020）", "张三 等 (2020)", "张三\u{a0}等（2020）"] {
         let body = [

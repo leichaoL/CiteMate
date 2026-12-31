@@ -46,6 +46,7 @@ impl Window {
         window.app.session.screen = AppScreen::Results;
         window.app.session.path = doc.input.display().to_string();
         window.app.session.result = Some(ResultPage::new(doc.clone()));
+        window.app.apply_check_options(doc.options.clone());
         window.app.desk.update(doc);
         window.frame(vec![]);
         window

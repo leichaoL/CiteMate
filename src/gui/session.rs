@@ -9,6 +9,7 @@ pub(super) struct DocumentSession {
     pub receiver: Option<Receiver<JobMessage>>,
     pub result: Option<ResultPage>,
     pub error_message: Option<String>,
+    pub drop_notice: Option<&'static str>,
 }
 
 impl DocumentSession {
@@ -21,6 +22,7 @@ impl DocumentSession {
 
     pub(super) fn return_to_setup(&mut self) {
         self.preview = None;
+        self.drop_notice = None;
         self.screen = AppScreen::Setup;
     }
 
@@ -31,6 +33,7 @@ impl DocumentSession {
     ) {
         let input = PathBuf::from(self.path.trim());
         let job = Job { input, options };
+        self.drop_notice = None;
         self.result = None;
         self.receiver = match job.start_review(corrections, None) {
             Ok(receiver) => Some(receiver),

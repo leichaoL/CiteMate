@@ -22,9 +22,17 @@ impl Preview {
     }
 }
 
-fn is_docx(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("docx"))
+fn dropped_document(path: &Path, count: usize) -> Result<&Path, &'static str> {
+    if count != 1 {
+        return Err("请一次拖入一份 Word 文稿。");
+    }
+    match path.extension() {
+        Some(ext) if ext.eq_ignore_ascii_case("docx") => Ok(path),
+        Some(ext) if ext.eq_ignore_ascii_case("doc") => {
+            Err("请将 .doc 文稿另存为 .docx 后再拖入。")
+        }
+        _ => Err("只支持 .docx 格式的 Word 文稿。"),
+    }
 }
 
 fn pane(ui: &mut egui::Ui, rect: Rect, id: impl egui::AsIdSalt) -> egui::Ui {
@@ -42,6 +50,34 @@ fn pane(ui: &mut egui::Ui, rect: Rect, id: impl egui::AsIdSalt) -> egui::Ui {
 
 fn document_margin(width: f32) -> f32 {
     (width * 0.02).clamp(14., 24.)
+}
+
+fn check_summary(options: &CheckOptions) -> String {
+    let style = match &options.csl {
+        CslMode::Off => match options.citation_style {
+            CitationStyle::Auto => "自动识别引文",
+            style => style.label(),
+        },
+        CslMode::Recommend => "自动推荐期刊",
+        _ => "按期刊样式核查",
+    };
+    let view = match options.revision_view {
+        RevisionView::Final => "最终稿",
+        view => view.label(),
+    };
+    let scope = if options.include_notes {
+        "核查正文与脚注、尾注"
+    } else {
+        "仅核查正文"
+    };
+    if options.citation_style == CitationStyle::Numeric {
+        format!(
+            "{style} · {} · {view} · {scope}",
+            options.numeric_delimiter.label()
+        )
+    } else {
+        format!("{style} · {view} · {scope}")
+    }
 }
 
 fn document_and_footer(bounds: Rect, floating: bool) -> (Rect, Rect) {
@@ -94,25 +130,44 @@ impl ReferenceCheckerApp {
     }
 
     pub(super) fn draw_setup_view(&mut self, ui: &mut egui::Ui) {
+        let mut hovering = None;
+        if self.setup_enabled() {
+            let dropped = ui.input(|i| {
+                let files = &i.raw.dropped_files;
+                files
+                    .first()
+                    .map(|file| dropped_document(file.path(), files.len()).map(Path::to_path_buf))
+            });
+            if let Some(file) = dropped {
+                egui::Popup::close_all(ui.ctx());
+                match file {
+                    Ok(path) => self.set_document_path(path),
+                    Err(message) => self.session.drop_notice = Some(message),
+                }
+                // 同名文稿与无效文件沿用旧路径。只隔离这一帧控件的 ID，避免旧点击落在新内容上。
+                ui.push_id("file-drop", |ui| {
+                    self.setup_contents(ui, false, self.session.drop_notice)
+                });
+                ui.ctx().request_repaint();
+                return;
+            }
+            hovering = ui.input(|i| {
+                let files = &i.raw.hovered_files;
+                let path = files.first()?.path.as_deref()?;
+                Some(dropped_document(path, files.len()).map(|_| ()))
+            });
+        }
+        self.setup_contents(
+            ui,
+            hovering.is_some(),
+            hovering.map_or(self.session.drop_notice, Result::err),
+        );
+    }
+
+    fn setup_contents(&mut self, ui: &mut egui::Ui, hovering: bool, notice: Option<&str>) {
         let p = palette(ui);
         let enabled = self.setup_enabled();
-        if enabled {
-            if let Some(path) = ui
-                .input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()))
-                .filter(|p| is_docx(p))
-            {
-                egui::Popup::close_all(ui.ctx());
-                self.set_document_path(path);
-            }
-        }
-        let dragging = enabled
-            && ui.input(|i| {
-                i.raw
-                    .hovered_files
-                    .first()
-                    .and_then(|f| f.path.as_deref())
-                    .is_some_and(is_docx)
-            });
+        let dragging = hovering && notice.is_none();
         ui.spacing_mut().item_spacing.y = 0.;
         ui.allocate_ui_with_layout(
             vec2(ui.available_width(), CONTROL_HEIGHT + 20.),
@@ -121,6 +176,31 @@ impl ReferenceCheckerApp {
                 if self.history.as_ref().is_some_and(|v| !v.is_empty()) {
                     glass::toolbar(ui, |ui| {
                         ui.add_enabled_ui(enabled, |ui| self.recent_documents(ui));
+                    });
+                }
+                if let Some(message) = notice {
+                    glass::toolbar(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.add(self.icon_cache.image(
+                                ui,
+                                IconId::AlertTriangle,
+                                16.,
+                                p.status_ink(p.warning),
+                            ));
+                            ui.label(message);
+                            if !hovering
+                                && icon_button(
+                                    ui,
+                                    &mut self.icon_cache,
+                                    IconId::Close,
+                                    "关闭拖放提示",
+                                    p,
+                                )
+                                .clicked()
+                            {
+                                self.session.drop_notice = None;
+                            }
+                        });
                     });
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -180,6 +260,9 @@ impl ReferenceCheckerApp {
     }
 
     fn check_actions(&mut self, ui: &mut egui::Ui, footer: Rect) {
+        let changed = self.session.result.as_ref().is_some_and(|page| {
+            !review::same_settings(&page.document.options, &self.check_options())
+        });
         let id = egui::IdSalt::new(("actions", &self.session.path));
         let mut actions = pane(ui, footer.shrink2(vec2(16., 9.)), id);
         widgets::bar_style(&mut actions);
@@ -197,7 +280,9 @@ impl ReferenceCheckerApp {
                     }
                 } else {
                     ui.label("期刊格式");
-                    let reserve = if self.session.result.is_some() {
+                    let reserve = if changed {
+                        394.
+                    } else if self.session.result.is_some() {
                         352.
                     } else {
                         268.
@@ -225,6 +310,8 @@ impl ReferenceCheckerApp {
                     "核查中…"
                 } else if self.session.error_message.is_some() {
                     "重试核查"
+                } else if changed {
+                    "按新设置核查"
                 } else {
                     "开始核查"
                 };
@@ -235,12 +322,22 @@ impl ReferenceCheckerApp {
                 {
                     self.start_check();
                 }
-                if self.session.result.is_some()
-                    && ui
-                        .add_enabled(self.setup_enabled(), widgets::button("返回结果"))
+                if self.session.result.is_some() {
+                    let (back, hint) = if changed {
+                        (
+                            "返回上次结果",
+                            "查看上次的结果和复核进度。回到结果页按 F5 会沿用上次的设置。",
+                        )
+                    } else {
+                        ("返回结果", "继续上次的复核")
+                    };
+                    if ui
+                        .add_enabled(self.setup_enabled(), widgets::button(back))
+                        .on_hover_text(hint)
                         .clicked()
-                {
-                    self.return_to_results();
+                    {
+                        self.return_to_results();
+                    }
                 }
             });
         });
@@ -311,7 +408,7 @@ impl ReferenceCheckerApp {
         let p = palette(ui);
         let area = ui.max_rect();
         let inner = area.shrink2(vec2(32., 0.));
-        let file = Rect::from_min_size(inner.min + vec2(0., 18.), vec2(inner.width(), 46.));
+        let file = Rect::from_min_size(inner.min + vec2(0., 12.), vec2(inner.width(), 54.));
         let mut info = pane(ui, file, "file");
         let (remove, change) = info
             .with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -323,14 +420,37 @@ impl ReferenceCheckerApp {
                     .clicked();
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     let path = Path::new(&self.session.path);
-                    ui.add(self.icon_cache.image(ui, IconId::Docx, 24., p.icon))
+                    ui.add(self.icon_cache.image(ui, IconId::Docx, 32., p.icon))
                         .on_hover_text("预览文稿开头的文字，核查时读取完整文稿。");
                     let name = path.file_name().unwrap_or_default().to_string_lossy();
-                    ui.add(egui::Label::new(heading(&name, 16.)).truncate())
-                        .on_hover_ui(|ui| {
-                            ui.label(&self.session.path);
-                            ui.label(file_size_label(&self.session.path));
+                    ui.vertical(|ui| {
+                        ui.set_width(ui.available_width());
+                        ui.spacing_mut().item_spacing.y = 4.;
+                        ui.add(egui::Label::new(heading(&name, 16.)).truncate())
+                            .on_hover_ui(|ui| {
+                                ui.label(&self.session.path);
+                                ui.label(file_size_label(&self.session.path));
+                            });
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                egui::RichText::new("正文开头预览")
+                                    .size(13.)
+                                    .color(p.accent),
+                            )
+                            .on_hover_text(
+                                "预览只显示正文开头的文字。核查时会读取所选范围内的全部内容。",
+                            );
+                            widgets::bar_rule(ui);
+                            let summary = check_summary(&self.check_options());
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(&summary).size(13.).color(p.text_dim),
+                                )
+                                .truncate(),
+                            )
+                            .on_hover_text(summary);
                         });
+                    });
                 });
                 (remove, change)
             })

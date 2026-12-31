@@ -19,6 +19,11 @@ use citemate::zotero::Report;
 pub(super) use comparison::compare_edit;
 use std::collections::HashMap;
 
+/// 是否需要按新设置重新核查，与复核进度使用同一套判断。
+pub(super) fn same_settings(previous: &CheckOptions, current: &CheckOptions) -> bool {
+    identity::Settings::from(previous) == identity::Settings::from(current)
+}
+
 #[derive(Clone, Default)]
 struct Issue {
     row_index: usize,
