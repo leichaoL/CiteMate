@@ -5,7 +5,7 @@ use citemate::{
     FormatRule, LookupSource,
 };
 
-#[derive(Debug, PartialEq, Eq, Hash)]
+#[derive(Debug, PartialEq, Eq, Hash, serde::Serialize)]
 enum Style {
     Off,
     Recommend,
@@ -14,7 +14,7 @@ enum Style {
     File(PathBuf),
 }
 
-#[derive(Debug, PartialEq, Eq, Hash)]
+#[derive(Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub(super) struct Settings {
     style: Style,
     citation: CitationStyle,
@@ -46,14 +46,14 @@ impl From<&CheckOptions> for Settings {
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash, serde::Serialize)]
 struct CitationLink {
     status: CitationStatus,
     number: Option<i32>,
     entries: Vec<String>,
 }
 
-#[derive(Default, Clone, PartialEq, Eq, Hash)]
+#[derive(Default, Clone, PartialEq, Eq, Hash, serde::Serialize)]
 pub(super) struct Evidence {
     pub(super) kind: Option<AuditKind>,
     pub(super) rules: Vec<FormatRule>,

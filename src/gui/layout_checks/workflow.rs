@@ -690,6 +690,36 @@ fn each_f5_compares_the_practice_copy_with_the_previous_save() {
     check_saved_edits([EXERCISE, &year, &both].map(exercise_manuscript));
 }
 
+#[test]
+fn review_progress_survives_reopening_only_for_the_same_manuscript() {
+    let dir = tempfile::tempdir().unwrap();
+    let prefs = dir.path().join("preferences.json");
+    let path = exercise_manuscript(EXERCISE);
+    let other = exercise_manuscript(EXERCISE);
+    let original = crate::job::version(&path).unwrap();
+    let open = |source: &Path| {
+        let mut w = Window::setup(egui::vec2(1080., 840.), Theme::Light, 16);
+        w.app.preference_path = Some(prefs.clone());
+        w.frame(vec![]);
+        w.drop_manuscript(source);
+        w.click("开始核查");
+        w.checked_document();
+        w.key(Modifiers::CTRL, Key::F);
+        w.frame(vec![Event::Text("林远".into())]);
+        w
+    };
+    let mut w = open(&path);
+    w.click("整组标为已复核");
+    drop(w);
+    open(&other).label("整组标为已复核");
+    let mut w = open(&path);
+    w.label("取消复核标记");
+    w.click("取消复核标记");
+    drop(w);
+    open(&path).label("整组标为已复核");
+    assert_eq!(original, crate::job::version(&path).unwrap());
+}
+
 fn check_saved_edits(saves: [PathBuf; 3]) {
     let versions = saves.each_ref().map(|p| crate::job::version(p).unwrap());
     let work = tempfile::tempdir().unwrap().keep().join("工作副本.docx");

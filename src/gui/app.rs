@@ -204,7 +204,11 @@ impl ReferenceCheckerApp {
                     let full_text = self.desk.full_text;
                     let reference = self.desk.reader.editor.reference;
                     let screen = self.session.screen;
-                    self.desk.update_review(&document, review.suspects);
+                    self.desk.update_review(
+                        &document,
+                        review.suspects,
+                        self.preference_path.as_deref(),
+                    );
                     self.desk
                         .reader
                         .finish(review.corrections, &document.result);

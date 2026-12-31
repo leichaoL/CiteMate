@@ -187,7 +187,7 @@ fn visible_field(raw: &str, value: &str) -> Option<String> {
         .then(|| raw[start..start + value.len()].to_owned())
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 struct FieldItem {
     authors: Vec<Option<String>>,
     year: Option<String>,
@@ -198,7 +198,7 @@ struct FieldItem {
 }
 
 /// 跨次复查只比较核查实际读取的内容，不保留原始域代码、库路径或记录号。
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct FieldEvidence {
     zotero: Option<bool>,
     invalid_json: Option<(usize, usize)>,

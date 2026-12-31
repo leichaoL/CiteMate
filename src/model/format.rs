@@ -2,7 +2,7 @@
 use super::{CitationFormat, CitationStyle};
 use std::fmt::{self, Display};
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum FormatRule {
     Mixed {
         primary: CitationStyle,

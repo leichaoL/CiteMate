@@ -1,7 +1,7 @@
 //! 记录命中规则和比较值，保留候选条目与仅用于说明的线索之间的区别。
 use std::fmt::{self, Display};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum ComparedField {
     FirstAuthor,
     Year,
@@ -23,7 +23,7 @@ impl Display for ComparedField {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum CandidateDifference {
     Different(ComparedField, String, String),
     OnlyInCitation(ComparedField, String),
@@ -80,7 +80,7 @@ impl Display for CandidateDifference {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum CandidateHint {
     AdjacentYear(i32, i32),
     SingleAuthor,
@@ -118,7 +118,7 @@ impl Display for CandidateHint {
 
 /// 同一引文的候选依据。编号是本次核查的文献 ID。入选范围以
 /// `Citation.candidate_reference_ids` 为准，说明可提到额外的文献。
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum CandidateEvidence<R = usize> {
     SameAuthorYear(Vec<R>),
     AuthorBoundary(Vec<R>),

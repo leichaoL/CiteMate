@@ -21,7 +21,7 @@ impl RowCategory {
 }
 
 /// 引文和文献分别保留各自的状态，包括各自的“无法解析”。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum AuditKind {
     Citation(CitationStatus),
     Reference(ReferenceStatus),

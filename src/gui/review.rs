@@ -1,4 +1,4 @@
-//! 每次比较使用同一份原始核查结果。人工复核状态只影响此窗口。
+//! 人工复核进度与核查结论分开保存，比较和导出使用原始核查结果。
 #[cfg(test)]
 mod behavior;
 mod checklist;
@@ -7,6 +7,7 @@ mod evidence;
 mod groups;
 mod identity;
 mod navigation;
+mod progress;
 mod reader;
 #[cfg(test)]
 mod recheck;
@@ -114,6 +115,8 @@ pub(super) struct Desk {
     source: PathBuf,
     journal: String,
     now: Snapshot,
+    progress: Option<progress::Store>,
+    pub(super) progress_error: Option<String>,
     groups: Vec<groups::Group>,
     previous: Option<Snapshot>,
     unchanged: Vec<bool>,
@@ -171,13 +174,14 @@ impl Desk {
 
     #[cfg(test)]
     pub(super) fn update(&mut self, doc: &CheckedDocument) {
-        self.update_review(doc, doc.result.missing_citations());
+        self.update_review(doc, doc.result.missing_citations(), None);
     }
 
     pub(super) fn update_review(
         &mut self,
         doc: &CheckedDocument,
         suspects: Vec<citemate::MissingCitation>,
+        prefs: Option<&Path>,
     ) {
         self.word = Default::default();
         self.reference_dialog = None;
@@ -212,6 +216,7 @@ impl Desk {
         self.query.clear();
         self.category = None;
         self.compare(same.then_some(old));
+        self.load_progress(prefs, same);
     }
 
     fn compare(&mut self, old: Option<Snapshot>) {

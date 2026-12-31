@@ -2,6 +2,96 @@
 use super::behavior::{check, check_xml};
 use super::*;
 
+#[test]
+fn review_progress_preserves_occurrence_order_and_discards_changed_evidence() {
+    let folder = tempfile::tempdir().unwrap();
+    let prefs = folder.path().join("preferences.json");
+    let path = folder.path().join("review-progress.json");
+    let open = |doc: &CheckedDocument| {
+        let mut desk = Desk::default();
+        desk.update_review(doc, vec![], Some(&prefs));
+        assert!(desk.progress_error.is_none());
+        desk
+    };
+    let marks = |desk: &Desk| {
+        desk.now
+            .issues
+            .iter()
+            .map(|row| row.checked)
+            .collect::<Vec<_>>()
+    };
+    let line = "参见（陈禾，2018）。";
+    let entry = "陈禾，2019，《虚构书目》。";
+    let mut doc = check(&[line, line, "参考文献", entry], CslMode::Off);
+    let mut desk = open(&doc);
+    assert!(!path.exists());
+    assert_eq!(marks(&desk), [false, false, false]);
+    desk.toggle(&[1]);
+    assert_eq!(marks(&open(&doc)), [false, true, false]);
+    desk.toggle(&[0, 1, 2]);
+    assert_eq!(marks(&open(&doc)), [true, true, true]);
+    desk.restore();
+    assert_eq!(marks(&open(&doc)), [false, true, false]);
+    let stored = std::fs::read_to_string(&path).unwrap();
+    for private in ["陈禾", "虚构书目", doc.input.to_str().unwrap(), ".docx"] {
+        assert!(!stored.contains(private));
+    }
+    doc.options.include_notes = !doc.options.include_notes;
+    assert_eq!(marks(&open(&doc)), [false, false, false]);
+    doc.options.include_notes = !doc.options.include_notes;
+    let mut next = check(&["增加一段。", line, line, "参考文献", entry], CslMode::Off);
+    next.input.clone_from(&doc.input);
+    let mut resumed = open(&next);
+    assert_eq!(marks(&resumed), [false, true, false]);
+    assert!(resumed.previous.is_none() && resumed.undo.is_empty());
+    let mut changed = check(
+        &[line, line, "参考文献", "陈禾，2019，《不同的书》。"],
+        CslMode::Off,
+    );
+    changed.input.clone_from(&doc.input);
+    resumed.update_review(&changed, vec![], Some(&prefs));
+    assert_eq!(marks(&resumed), [false, false, false]);
+    // 旧问题消失后再出现，也要重新复核。
+    assert_eq!(marks(&open(&doc)), [false, false, false]);
+}
+
+#[test]
+fn review_progress_errors_do_not_overwrite_other_records() {
+    let folder = tempfile::tempdir().unwrap();
+    let prefs = folder.path().join("preferences.json");
+    let path = folder.path().join("review-progress.json");
+    let doc = check(
+        &["陈禾（2018）。", "参考文献", "陈禾，2019，《甲》。"],
+        CslMode::Off,
+    );
+    let open = || {
+        let mut desk = Desk::default();
+        desk.update_review(&doc, vec![], Some(&prefs));
+        desk
+    };
+    let mut a = open();
+    let mut b = open();
+    a.toggle(&[1]);
+    b.toggle(&[0]);
+    assert!(b.progress_error.as_deref().unwrap().contains("重启"));
+    let stored = open();
+    assert!(!stored.now.issues[0].checked && stored.now.issues[1].checked);
+    let lock = std::fs::File::open(path.with_extension("lock")).unwrap();
+    lock.lock_shared().unwrap();
+    a.toggle(&[0]);
+    assert!(a.progress_error.is_some() && a.now.issues[0].checked);
+    assert!(!open().now.issues[0].checked);
+    drop(lock);
+    a.save_progress();
+    assert!(a.progress_error.is_none() && open().now.issues[0].checked);
+    std::fs::write(&path, b"damaged").unwrap();
+    let mut desk = open();
+    assert!(desk.progress_error.is_some());
+    desk.toggle(&[0]);
+    assert!(desk.now.issues[0].checked);
+    assert_eq!(std::fs::read(&path).unwrap(), b"damaged");
+}
+
 fn recheck(old: &CheckedDocument, mut next: CheckedDocument) -> Desk {
     let mut desk = Desk::default();
     desk.update(old);

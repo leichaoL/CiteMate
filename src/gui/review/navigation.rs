@@ -157,6 +157,7 @@ impl Desk {
             position: self.position(),
             rows,
         });
+        self.save_progress();
     }
 
     pub(super) fn restore(&mut self) {
@@ -165,6 +166,7 @@ impl Desk {
                 self.now.issues[i].checked = checked;
             }
             self.go_to(old.position);
+            self.save_progress();
         }
     }
 

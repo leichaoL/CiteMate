@@ -225,6 +225,9 @@ impl ReferenceCheckerApp {
         if let Some(error) = self.session.error_message.clone() {
             error_card(ui, &mut self.icon_cache, "核查失败", &error);
         }
+        if let Some(error) = &self.desk.progress_error {
+            error_card(ui, &mut self.icon_cache, "复核进度未保存", error);
+        }
 
         page.cache.reading = self.reading as f32;
         if self.zotero_enabled && !self.desk.full_text {

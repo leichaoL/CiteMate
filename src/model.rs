@@ -129,7 +129,7 @@ impl NumericDelimiter {
 /// 正文表面上实际出现的引文格式。作者—年份制的叙述式与括号式
 /// 归为同一类；三种数字外观分别保留，供格式识别和诊断明细使用。主格式
 /// 推断时三种数字外观共享数字编号匹配族。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum CitationFormat {
     AuthorYear,
     NumericBracket,
@@ -292,7 +292,7 @@ impl ReferenceEntry {
 }
 
 /// 文内引文的匹配状态。序列化字符串与拆分前逐字一致，保证 CSV 内容不变。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum CitationStatus {
     /// 未匹配（解析后、匹配前的初始状态）
     Unmatched,
@@ -317,7 +317,7 @@ impl CitationStatus {
 }
 
 /// 参考文献条目的引用状态。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum ReferenceStatus {
     Cited,
     Uncited,
