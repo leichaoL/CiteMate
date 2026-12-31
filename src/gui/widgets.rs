@@ -266,7 +266,7 @@ pub(super) fn draw_help_modal(context: &egui::Context, open: &mut bool, icons: &
                 "文稿与核查",
                 &[
                     ("Ctrl+O", "打开或更换 Word 文稿"),
-                    ("Ctrl+Enter", "开始核查，或按原设置重新核查"),
+                    ("Ctrl+Enter", "在选稿页按当前设置核查，在结果页按上次设置复查"),
                     ("F5", "保存 Word 文稿后复查，点「查看变化」对比"),
                     ("Ctrl+S", "打开导出窗口，选择 Word 副本或 CSV 明细"),
                     ("F1", "打开帮助与快捷键"),
@@ -292,7 +292,7 @@ pub(super) fn draw_help_modal(context: &egui::Context, open: &mut bool, icons: &
             ui.separator();
             ui.label(heading("核对原文", 16.));
             ui.label("选中一条问题，对照原句和文末候选。要改稿，先在 Word 中打开原稿，再点「定位到 Word」。未打开的文件会以只读方式打开。右键点定位按钮可复制原文。");
-            ui.label("底栏左侧是当前位置，右侧按条统计全稿复核进度。用相同路径和核查选项重开文稿，未变化的问题会保留标记。");
+            ui.label("展开「逐条复核」可单独标记引文或文献。「已复核 1/2」表示这组还有一条待复核。底栏显示全稿进度。用相同路径和核查选项重开文稿，未变化的问题会保留标记。");
             ui.label("保存改稿后按 F5，点「查看变化」。切换「新增」「仍有」「不再出现」查看各类记录。「不再出现」显示上次的原文，只供对照。");
             ui.separator();
             ui.label(heading("程序读错了怎么办", 16.));
