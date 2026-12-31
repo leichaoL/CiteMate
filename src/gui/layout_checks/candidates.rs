@@ -2,7 +2,16 @@
 use super::*;
 
 fn long_reference_document() -> Arc<CheckedDocument> {
-    let title = "不同气候带的连续观测记录及方法说明".repeat(155);
+    document_with_repeated_title(155)
+}
+
+fn scrolling_candidate_document() -> Arc<CheckedDocument> {
+    // 缺少中文字体时字形较窄，最宽的窗口里也要能滚动。
+    document_with_repeated_title(360)
+}
+
+fn document_with_repeated_title(repeats: usize) -> Arc<CheckedDocument> {
+    let title = "不同气候带的连续观测记录及方法说明".repeat(repeats);
     replacement_document(&format!(
         concat!(
             "<w:p><w:r><w:t>参见（宁远等，2020）。</w:t></w:r></w:p>",
@@ -115,7 +124,7 @@ fn margin_starts_at_the_top_when_a_short_passage_first_overflows_or_the_document
 
 #[test]
 fn long_candidate_remains_readable_while_scrolling_the_audit_table() {
-    let doc = long_reference_document();
+    let doc = scrolling_candidate_document();
     assert_eq!(
         doc.result.citations[0].candidate_reference_ids,
         [1, 2, 3, 4]
@@ -188,7 +197,7 @@ fn the_checklist_shows_the_action_before_all_four_candidates_and_the_last_line_i
 
 #[test]
 fn changing_width_reflows_the_same_part_of_a_tall_candidate() {
-    let doc = long_reference_document();
+    let doc = scrolling_candidate_document();
     let mut w = Window::results(&doc, egui::vec2(1080., 840.), Theme::Dark, 16);
     w.app.show_audit(DetailFilter::Pending, "末尾校对词".into());
     w.frame(vec![]);

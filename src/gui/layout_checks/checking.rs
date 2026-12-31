@@ -53,10 +53,8 @@ pub(super) fn disabled(w: &Window, label: &str) -> bool {
 #[test]
 fn progress_and_disabled_actions_remain_readable_with_long_filenames() {
     let doc = replacement_fixture();
-    let name = format!(
-        "{}（定稿）.docx",
-        "不同环境下的区域市场与跨境交易研究".repeat(6)
-    );
+    // 用宽字母触发文件名截断，同时给临时目录留出路径长度。
+    let name = format!("区域市场与跨境交易研究-{}（定稿）.docx", "W".repeat(144));
     let path = doc.input.with_file_name(&name);
     std::fs::copy(&doc.input, &path).unwrap();
     let version = crate::job::version(&path).unwrap();

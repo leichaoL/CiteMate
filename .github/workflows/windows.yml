@@ -50,13 +50,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           cargo fmt --all -- --check
           cargo build --locked
-          if (Test-Path "$env:WINDIR\Fonts\msyh.ttc") {
-            cargo test --locked
-          } else {
-            Write-Host 'No Microsoft YaHei. Running engine, CLI and public integration tests without GUI layout checks.'
-            cargo test --locked --lib --test csl_search --test fixture --test portable
-            cargo test --locked --bin citemate -- cli::
-          }
+          cargo test --locked
           cargo test --locked --test fixture accuracy::holdout -- --ignored --exact
           cargo clippy --locked --all-targets -- -D warnings
           python scripts/collect-licenses.py --check

@@ -1597,7 +1597,7 @@ fn reading_size_invalidates_cached_row_heights_and_fits_desktop_windows() {
         apply_style(&ctx, theme);
         let mut row = test_audit_row();
         row.reference_id.clear();
-        row.raw_text = "研究结论的多行中文对照与引用位置说明。".repeat(8);
+        row.raw_text = "研究结论的多行中文对照与引用位置说明。".repeat(20);
         let doc = Arc::new(CheckedDocument {
             input: "虚构超长文件名用于核对缩放及高对比度测试文稿.docx".into(),
             options: Default::default(),

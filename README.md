@@ -43,7 +43,7 @@ rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component rus
 cargo build --locked
 ```
 
-调试版位于 `target\debug\citemate.exe`。样式和排版引擎已随源码提供。测试使用公开样例和临时生成的文稿，完整界面测试需要微软雅黑。
+调试版位于 `target\debug\citemate.exe`。样式和排版引擎已随源码提供。测试使用公开样例和临时生成的文稿。
 
 ```powershell
 cargo fmt --all -- --check
@@ -65,7 +65,7 @@ cargo clippy --locked --all-targets -- -D warnings
 
 ## GitHub 自动构建与发布
 
-向 `main` 推送代码、向该分支提交拉取请求或手动运行 [Windows 工作流](.github/workflows/windows.yml)，都会触发构建、测试和打包检查。缺少微软雅黑时，工作流跳过界面布局测试。只有推送版本标签才会发布。
+向 `main` 推送代码、向该分支提交拉取请求或手动运行 [Windows 工作流](.github/workflows/windows.yml)，都会触发构建、测试和打包检查。只有推送版本标签才会发布。
 
 1. 同步更新 `Cargo.toml`、`Cargo.lock`、本页版本号和[版本日志](CHANGELOG.md)。日志首项用 `## 0.22.10` 这样的标题，正文将作为 Release 说明。
 2. 暂存改动，用 Python 3.11 或更新版本运行 `python scripts/release.py`。公开前另行检查提交历史、作者邮箱、文稿片段、图片和新增资源。分享源码时用 `git archive` 导出已检查的提交。
