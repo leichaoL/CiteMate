@@ -482,6 +482,52 @@ pub(crate) fn printed_abbreviations(entry: &ReferenceEntry) -> Option<Vec<&str>>
         .then_some(aliases)
 }
 
+// 只在独立条首扩展年份与机构名，避免把卷期、页码和题名里的数字当成新条目。
+fn dated_byline(text: &str) -> Option<(Vec<String>, String)> {
+    static DATE: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(r"^((?:1[0-9]{3}|20[0-9]{2})[a-zA-Z]?)\)\s*\.\s*\S").unwrap()
+    });
+    let (prefix, rest) = text.split_once('(')?;
+    let year = DATE.captures(rest)?.get(1)?.as_str();
+    let prefix = prefix.trim_end();
+    if prefix.contains(|c: char| c.is_ascii_digit()) {
+        let name = prefix.trim_end_matches('.');
+        // 大写单词加卷号也常见于续行，要求同时出现机构或协作项目的称谓。
+        static GROUP: LazyLock<regex::Regex> = LazyLock::new(|| {
+            regex::Regex::new(concat!(
+                r"(?i)\b(?:consortium|project|study|group|team|collaboration|network|support|",
+                r"committee|institute|university|foundation|association|center|centre|",
+                r"organization|organisation|agency|council|laboratory)\b",
+            ))
+            .unwrap()
+        });
+        if name
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '&' | '’' | '\''))
+            && GROUP.is_match(name)
+            && name
+                .split_whitespace()
+                .filter(|w| w.starts_with(char::is_uppercase))
+                .count()
+                >= 2
+        {
+            // 保留机构编号，避免将不同编号的项目当成同一作者。
+            let key = name
+                .chars()
+                .filter(|c| c.is_alphanumeric())
+                .flat_map(char::to_lowercase)
+                .collect();
+            return Some((vec![key], year.to_ascii_lowercase()));
+        }
+    } else if &year[..4] < "1800" {
+        let byline = names::parse(prefix)?;
+        if byline.end == prefix.len() {
+            return Some((byline.keys(), year.to_ascii_lowercase()));
+        }
+    }
+    None
+}
+
 /// 解析作者—年份制参考文献条目，返回（作者列表, 年份）。
 pub(crate) fn parse_author_year_reference(text: &str) -> Option<(Vec<String>, String)> {
     // 出版年可能位于长题名之后。先读完整段落，再按署名和出版信息划分条目。
@@ -490,6 +536,9 @@ pub(crate) fn parse_author_year_reference(text: &str) -> Option<(Vec<String>, St
         .replace(&clean, "$initial")
         .into_owned();
     if let Some(parsed) = parse_chinese_reference(&clean) {
+        return Some(parsed);
+    }
+    if let Some(parsed) = dated_byline(&clean) {
         return Some(parsed);
     }
     if let Some(org) = organization_byline(&clean) {

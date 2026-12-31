@@ -200,16 +200,16 @@ fn elife() {
         sum,
         Score {
             found: 9035,
-            correct: 8824,
+            correct: 8837,
             wrong: 2,
-            unmapped: 13,
-            candidate: 108,
-            other: 88,
-            hint: 180,
-            missed: 9,
+            unmapped: 0,
+            candidate: 110,
+            other: 86,
+            hint: 181,
+            missed: 8,
             extra: 61,
             extra_strict: 2,
-            reverse_diff: 279,
+            reverse_diff: 276,
         }
     );
 }

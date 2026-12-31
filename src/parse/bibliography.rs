@@ -348,6 +348,9 @@ pub(super) fn collect(
             {
                 r.authors.clone_from(&entry.authors);
                 r.year.clone_from(&entry.year);
+            } else if entry.year.as_deref().is_some_and(|y| y < "1800") {
+                // 卷期解析只找常规年份，不能覆盖从完整署名后直接读出的早期出版年。
+                r.year.clone_from(&entry.year);
             } else if entry.year.is_some() && r.year != entry.year {
                 entry.year.clone_from(&r.year);
             }

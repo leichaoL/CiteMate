@@ -2,6 +2,46 @@
 use super::author_lists::check;
 use citemate::CitationStatus::{Ambiguous, Matched, Missing};
 
+#[test]
+fn dated_entries_stay_separate_from_the_previous_journal_article() {
+    let first = "Smith, T. (2019). The reading hall. Example Reports, 6(1), 1-9.";
+    let last = "Miller, M. (2021). Library hours. Example Reports, 7(3), 11-18.";
+    for (middle, year) in [
+        ("Clark, J. (1799). A rural catalogue. Sample Press.", "1799"),
+        ("Parr, C. K. (1650a). Early observations.", "1650a"),
+        ("River Study Number 4 (1994). A report.", "1994"),
+        (
+            "Library Service - Official 12x Survey Support (2022). Guide.",
+            "2022",
+        ),
+        ("1000 Rivers Consortium. (2018). Annual report.", "2018"),
+    ] {
+        let r = check(&["Smith (2019). Miller (2021)."], &[first, middle, last]);
+        assert_eq!(r.references.len(), 3, "{middle}");
+        assert_eq!(r.references[1].year.as_deref(), Some(year));
+        assert!(r.references[1].used_by.is_empty());
+        assert_eq!(r.references[0].paragraph_ids.len(), 1);
+        assert_eq!(r.references[2].used_by.len(), 1);
+        assert_eq!(r.citations[1].matched_reference_ids, [3]);
+    }
+    for continuation in [
+        "Proceedings, 4(2), 1788-1799.",
+        "18(5): 1788–1799.",
+        "Part 2. (1799).",
+        "Volume 12 (2020). Supplement.",
+        "Part 12 of the series (2018). Revised edition.",
+        "Journal of Finance 12 (2020). 31-45.",
+        "Part 2 Volume 3 (2020). Revised edition.",
+    ] {
+        let r = check(
+            &["Smith (2019). Miller (2021)."],
+            &[first, continuation, last],
+        );
+        assert_eq!(r.references.len(), 2, "{continuation}");
+        assert_eq!(r.references[0].paragraph_ids.len(), 2);
+    }
+}
+
 fn competition(lead: &str, name: &str, key: &str, entry: &str, short: &str, solo: &str) {
     let prior = entry.replace("2021", "2020");
     let other = entry.replace("Long", "Second");
