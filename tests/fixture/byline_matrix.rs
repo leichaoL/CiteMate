@@ -238,6 +238,64 @@ fn organization_numbers_that_look_like_years_preserve_real_year_lists() {
 }
 
 #[test]
+fn plain_publication_years_start_entries_after_a_complete_byline() {
+    let first = "Smith, T. (2019). The reading hall. Example Reports, 6(1), 1-9.";
+    let last = "Miller, M. (2021). Library hours.";
+    for (middle, year, author) in [
+        ("Sharp C. 1772. Forest walks.", "1772", "sharp"),
+        ("Lake Study 7. 2013. 20-year survey.", "2013", "lakestudy7"),
+        (
+            "Sharp C. 1772. Forest walks (2018). Reprinted.",
+            "1772",
+            "sharp",
+        ),
+        ("Firth, G. L. 1680a. Maps.", "1680a", "firth"),
+        (
+            "Census 13 Consortium. 2013. Village maps.",
+            "2013",
+            "census13consortium",
+        ),
+        (
+            "River Study Group 4. 2013. A survey.",
+            "2013",
+            "riverstudygroup4",
+        ),
+        (
+            "Census 2000 Consortium, 2013. Lands.",
+            "2013",
+            "census2000consortium",
+        ),
+    ] {
+        let r = check(&["Smith (2019). Miller (2021)."], &[first, middle, last]);
+        assert_eq!(r.references.len(), 3, "{middle}");
+        let e = &r.references[1];
+        assert_eq!(e.year.as_deref(), Some(year), "{middle}");
+        assert_eq!(e.authors, [author], "{middle}");
+        assert!(e.used_by.is_empty());
+        assert!(r.references.iter().all(|e| e.paragraph_ids.len() == 1));
+        assert_eq!(r.references[2].used_by, [2]);
+    }
+    let r = check(
+        &[
+            "Census 2000 Consortium (2013).",
+            "(Census 13 Consortium, 2013).",
+            "Sharp (1772).",
+        ],
+        &[
+            first,
+            "Census 13 Consortium. 2013. Maps.",
+            "Census 2000 Consortium. 2013. A survey.",
+            "Sharp C. 1772. Forest walks.",
+            last,
+        ],
+    );
+    assert_eq!(r.citations.len(), 2);
+    assert_eq!(r.references[1].used_by, [2]);
+    assert_eq!(r.references[2].used_by, [1]);
+    assert!(r.references[3].used_by.is_empty());
+}
+
+#[test]
 fn dated_entries_stay_separate_from_the_previous_journal_article() {
     let first = "Smith, T. (2019). The reading hall. Example Reports, 6(1), 1-9.";
     let last = "Miller, M. (2021). Library hours. Example Reports, 7(3), 11-18.";
@@ -267,6 +325,18 @@ fn dated_entries_stay_separate_from_the_previous_journal_article() {
         "Part 12 of the series (2018). Revised edition.",
         "Journal of Finance 12 (2020). 31-45.",
         "Part 2 Volume 3 (2020). Revised edition.",
+        "Volume 12. 1772. Supplement.",
+        "Volume II. 1772. Supplement.",
+        "Part I. 1772. Appendix.",
+        "Chapter IV. 1772. Observations.",
+        "Model A. 1772. Notes.",
+        "Journal of River Study 12. 2013. Maps.",
+        "Journal of Finance 12. 2013. 31–45.",
+        "River Study Group 4. 2013. 31–45.",
+        "River Study Group 4. 2013.",
+        "See Figure 4. 2013. Another paragraph.",
+        "Sharp C. 1772–1781. Supplement.",
+        "Sharp C. 1772. 1784–1791.",
     ] {
         let r = check(
             &["Smith (2019). Miller (2021)."],

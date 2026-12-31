@@ -485,11 +485,29 @@ pub(crate) fn printed_abbreviations(entry: &ReferenceEntry) -> Option<Vec<&str>>
 // 只在独立条首扩展年份与机构名，避免把卷期、页码和题名里的数字当成新条目。
 fn dated_byline(text: &str) -> Option<(Vec<String>, String)> {
     static DATE: LazyLock<regex::Regex> = LazyLock::new(|| {
-        regex::Regex::new(r"^((?:1[0-9]{3}|20[0-9]{2})[a-zA-Z]?)\)\s*\.\s*\S").unwrap()
+        let year = r"((?:1[0-9]{3}|20[0-9]{2})[a-zA-Z]?)";
+        // 无括号时，年份前须有署名分隔，后须有题名，不能只跟一段页码。
+        regex::Regex::new(&format!(
+            r#"^[^()]*?(?:\({year}\)\s*\.\s*\S|[.,]\s*{year}\s*\.\s*["“‘']?(?:[0-9]+[- ])?\p{{L}})"#,
+        ))
+        .unwrap()
     });
-    let (prefix, rest) = text.split_once('(')?;
-    let year = DATE.captures(rest)?.get(1)?.as_str();
-    let prefix = prefix.trim_end();
+    let hit = DATE.captures(text)?;
+    let date = hit.get(1).or_else(|| hit.get(2)).unwrap();
+    let year = date.as_str();
+    let prefix = text[..date.start()]
+        .trim_end()
+        .trim_end_matches(['(', ','])
+        .trim_end();
+    // “Volume II.”等卷章标识也能被读成姓和首字母。
+    static CONTINUATION: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(
+            r"(?i)^(?:(?:volume|vol|part|chapter|section|appendix|model|table|figure)\s+[a-z0-9]+\.?$|(?:the )?journal of\b)",
+        ).unwrap()
+    });
+    if hit.get(2).is_some() && CONTINUATION.is_match(prefix) {
+        return None;
+    }
     if let Some(key) = numbered_group(prefix.trim_end_matches('.')) {
         return Some((vec![key], year.to_ascii_lowercase()));
     }
