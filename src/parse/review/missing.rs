@@ -266,7 +266,10 @@ pub(super) fn locate(
     }
     let hit = BEFORE.captures(clause)?;
     let name = hit.name("name").unwrap();
-    let (mut raw, mut literal) = byline::complete(clause, name, references);
+    let after = text[year.end..]
+        .trim_start()
+        .trim_start_matches([')', '）', ']', '］', '】', '〕']);
+    let (mut raw, mut literal) = byline::complete(clause, name, after, references);
     // 普通查漏只回看一个英文姓；文末确有全称时，保留完整的机构署名。
     let lead = &clause[..name.end()];
     if let Some(full) = organizations

@@ -6,6 +6,155 @@ const SOLO: &str = "周宁，2021，《独著》。";
 const TEAM: &str = "林远、周宁、程海，2018，《合著》。";
 
 #[test]
+fn narrative_prose_keeps_every_printed_author_and_their_original_span() {
+    let pair = "周宁、程海，2018，《二人》。";
+    for lead in [
+        "本文沿用",
+        "本文使用",
+        "按照",
+        "在",
+        "这一发现与",
+        "这一结果支持",
+        "本文在",
+        "在此基础上本文沿用",
+    ] {
+        for list in ["林远、周宁和程海", "林远，周宁和程海", "林远, 周宁和程海"]
+        {
+            let text = format!("{lead}{list}（2018）的研究。");
+            for (refs, id) in [([TEAM, pair], 1), ([pair, TEAM], 2)] {
+                let r = check(&[&text], &refs);
+                assert_eq!(r.citations.len(), 1, "{text}");
+                let c = &r.citations[0];
+                assert_eq!(c.authors, ["林远", "周宁", "程海"], "{text}");
+                assert_eq!(c.matched_reference_ids, [id], "{text}");
+                let (a, b) = c.span.unwrap();
+                assert_eq!(&text[a..b], format!("{list}（2018）"));
+                assert_eq!(r.references[id - 1].used_by, [1]);
+                assert!(r.references[2 - id].used_by.is_empty());
+            }
+        }
+    }
+}
+
+#[test]
+fn narrative_prose_does_not_award_a_missing_team_to_the_trailing_pair() {
+    let pair = "周宁、程海，2018，《二人》。";
+    let body = [
+        "本文沿用林远，周宁和程海（2018）提出的方法。",
+        "本文沿用林远、周宁和程海（2018）提出的方法。",
+        "本文沿用林远，周宁和程海（2018）的研究。",
+        "本文使用林远，周宁和程海（2018）的模型。",
+        "在林远，周宁和程海（2018）的基础上继续。",
+        "按照林远，周宁和程海（2018）的划分，样本分为两组。",
+        "这一发现与林远，周宁和程海（2018）的结论一致。",
+    ];
+    let r = check(&body, &[pair]);
+    assert_eq!(r.citations.len(), body.len());
+    assert!(r.references[0].used_by.is_empty());
+    for c in &r.citations {
+        assert_eq!(c.authors, ["林远", "周宁", "程海"], "{}", c.raw);
+    }
+    let prior = TEAM.replace("2018", "2017");
+    let r = check(&body, &[pair, &prior]);
+    assert_eq!(r.citations.len(), body.len());
+    for c in &r.citations {
+        assert!(c.matched_reference_ids.is_empty());
+        assert!(c.candidate_reference_ids.contains(&2));
+    }
+    assert!(r.references.iter().all(|e| e.used_by.is_empty()));
+    let r = check(&body, &[pair, TEAM, "林远、周宁、程海，2018，《再论》。"]);
+    assert_eq!(r.citations.len(), body.len());
+    for c in &r.citations {
+        assert_eq!(c.status, citemate::CitationStatus::Ambiguous);
+        assert_eq!(c.candidate_reference_ids, [2, 3]);
+    }
+}
+
+#[test]
+fn narrative_prose_requires_name_evidence_before_crossing_a_sentence_comma() {
+    let pair = "周宁、程海，2018，《二人》。";
+    for clause in [
+        "本文采用固定效应模型",
+        "本文使用问卷",
+        "本文采用回归法",
+        "本文沿用原方案",
+        "本文使用统一标准",
+        "本文采用新指标",
+    ] {
+        let text = format!("{clause}，周宁和程海（2018）的研究仅作对照。");
+        let r = check(&[&text], &[pair]);
+        let c = &r.citations[0];
+        assert_eq!(c.matched_reference_ids, [1], "{text}");
+        let (a, b) = c.span.unwrap();
+        assert_eq!(&text[a..b], "周宁和程海（2018）");
+    }
+    let text = "本文沿用郗晴，周宁和程海（2018）提出的方法。";
+    let r = check(&[text], &[pair, "郗晴、周宁、程海，2018，《三人》。"]);
+    assert_eq!(r.citations[0].matched_reference_ids, [2]);
+    let r = check(&[text], &[pair, "林远、郗晴，2021，《另一篇》。"]);
+    assert_eq!(r.citations[0].authors, ["郗晴", "周宁", "程海"]);
+    assert!(r.references.iter().all(|e| e.used_by.is_empty()));
+    let r = check(&["本文沿用郗晴、周宁和程海（2018）提出的方法。"], &[pair]);
+    assert_eq!(r.citations[0].authors, ["郗晴", "周宁", "程海"]);
+    assert!(r.references[0].used_by.is_empty());
+}
+
+#[test]
+fn narrative_prose_distinguishes_a_sentence_break_and_preserves_surnames() {
+    let r = check(
+        &[
+            "本文沿</w:t></w:r><w:r><w:t>用林远（2019）的模型。",
+            "在林远和周宁（2021）的基础上，我们加入控制项。",
+            "本文使用林远等（2018）的样本。",
+            "按照规定，周宁和程海（2018）公布了数据。",
+            "在此基础上，周宁和程海（2018）继续研究。",
+            "本文沿用见小溪（2018）的结论。",
+            "在和小雨（2018）的基础上继续讨论。",
+            "按照林远，周宁和程海［2018］的划分。",
+            "在此基础上，周宁和程海（2018）的结论受到质疑。",
+            "按照规定，周宁和程海（2018）的数据已公开。",
+            "本文使用数据，周宁和程海（2018）提出的方法仅作对照。",
+            "在此基础上，周宁和程海（2018）提出的方法得到广泛应用。",
+            "按照规定，周宁和程海（2018）提出的方法不得使用。",
+            "本文使用面板数据，周宁和程海（2018）的数据仅用于检验。",
+            "本文使用面板数据，周宁和程海（2018）提出的方法仅作对照。",
+            "本文采用随机样本，周宁和程海（2018）提供的方法仅作对照。",
+        ],
+        &[
+            "林远，2019，《独著》。",
+            PAIR,
+            TEAM,
+            "周宁、程海，2018，《二人》。",
+            "见小溪，2018，《甲》。",
+            "小溪，2018，《乙》。",
+            "和小雨，2018，《丙》。",
+        ],
+    );
+    assert_eq!(r.citations.len(), 15);
+    for (c, id) in r.citations.iter().zip([1, 2, 3, 4, 4, 5, 7]) {
+        assert_eq!(c.matched_reference_ids, [id], "{}", c.raw);
+    }
+    for c in &r.citations[7..] {
+        assert_eq!(c.authors, ["周宁", "程海"], "{}", c.raw);
+        assert_eq!(c.matched_reference_ids, [4]);
+    }
+    let hints = r.missing_citations();
+    assert_eq!(hints.len(), 1);
+    let h = &hints[0];
+    assert_eq!(
+        &r.body[7].text[h.span.0..h.span.1],
+        "林远，周宁和程海［2018］"
+    );
+    assert_eq!(h.candidate_ids, [3]);
+    let r = check(
+        &["在林远（2018）认为。", "存在林远（2018）的数据。"],
+        &["在林远，2017，《甲》。", "林远，2018，《乙》。"],
+    );
+    assert!(r.references[1].used_by.is_empty());
+    assert!(r.citations[0].candidate_reference_ids.contains(&1));
+}
+
+#[test]
 fn an_explicit_comma_list_preserves_the_first_author_before_a_mixed_pair() {
     let body = [
         "Frost, Cole, and Council on Parks (2018).",

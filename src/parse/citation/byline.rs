@@ -337,6 +337,62 @@ fn printed_byline<'a>(lead: &'a str, short: &str, entries: &[ReferenceEntry]) ->
     Some(full)
 }
 
+// 行文和首位姓名之间常没有标点。只从明确的句法边界核对整组署名，不按年份截短姓名。
+fn in_prose<'a>(text: &'a str, after: &str, entries: &[ReferenceEntry]) -> Option<&'a str> {
+    static LEAD: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"^(?:\p{Han}*?(?:沿用|使用|采用|按照|支持|对比|包括|",
+            r"(?:发现|结论|结果|观点)[与和])了?|(?:本文|本研究|我们)?在)\s*",
+        ))
+        .unwrap()
+    });
+    let lead = LEAD.find(text)?;
+    let list = &text[lead.end()..];
+    if !list.starts_with(is_han) || listed_first(text, entries) {
+        return None;
+    }
+    let names = super::narrative_names(list, true, entries);
+    if !names.authors.is_empty() && known(&names.authors, entries) {
+        return Some(list);
+    }
+    // “沿用甲，乙和丙（年份）提出的方法”即使缺合著，也不能把后两人判成已匹配。
+    // “按照规定，乙和丙（年份）公布了数据”则仍按分句处理。
+    let predicate = lead.as_str().trim_end().trim_end_matches('了');
+    let after = after.trim_start();
+    let continues = if predicate.ends_with('在') {
+        after.starts_with("的基础上")
+    } else if predicate.ends_with("按照") {
+        after.starts_with("的划分") || after.starts_with("的分类")
+    } else if predicate.ends_with(['与', '和']) {
+        after.starts_with("的结论") || after.starts_with("的观点")
+    } else {
+        after.starts_with('的') || after.starts_with("提出的") || after.starts_with("提供的")
+    };
+    let [first, _, _, ..] = names.authors.as_slice() else {
+        return None;
+    };
+    if !continues || !names.authors.iter().all(|n| name_group(n) && !field(n)) {
+        return None;
+    }
+    // 普通逗号也会结束“本文使用问卷”这样的分句。缺少完整合著时，
+    // 首位须在其他文献中署过名，或形似常见姓名。顿号和已有名单不受此限。
+    if list
+        .split_once([',', '，'])
+        .is_some_and(|(head, _)| head.trim() == first)
+    {
+        const SURNAMES: &str = concat!(
+            "王李张刘陈杨黄赵吴周徐孙马朱胡郭何林高罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余",
+            "杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦傅方白邹孟熊秦邱江尹薛闫段雷侯龙史",
+            "陶黎贺顾毛郝龚邵万钱严武戴莫孔向常温康施易乔赖文"
+        );
+        let familiar = first.chars().count() <= 3 && first.starts_with(|c| SURNAMES.contains(c));
+        if !familiar && !entries.iter().any(|r| r.authors.contains(first)) {
+            return None;
+        }
+    }
+    Some(list)
+}
+
 // “本文 与 周宁”在比较两项研究。文末若确实列出同名作者，仍核对整组。
 fn after_subject<'a>(text: &'a str, entries: &[ReferenceEntry]) -> &'a str {
     let Some((left, right)) = text
@@ -423,6 +479,7 @@ pub(in crate::parse) fn in_context<'a>(
 pub(in crate::parse) fn complete<'a>(
     clause: &'a str,
     name: regex::Match<'a>,
+    after: &str,
     entries: &[ReferenceEntry],
 ) -> (&'a str, bool) {
     let mut before = clause[..name.start()].trim_end();
@@ -454,6 +511,9 @@ pub(in crate::parse) fn complete<'a>(
         best = full;
     }
     if best.starts_with(is_han) {
+        if let Some(list) = in_prose(best, after, entries) {
+            return (list, true);
+        }
         best = after_subject(best, entries);
         if protected_surname(best) && explicit_intro(before) {
             return (best, true);
@@ -499,7 +559,7 @@ pub(in crate::parse) fn complete<'a>(
             super::groups::following(piece)
         };
         let list = &clause[head.len() - piece.len()..name.end()];
-        if let Some(names) = introduced(list, entries) {
+        if let Some(names) = in_prose(list, after, entries).or_else(|| introduced(list, entries)) {
             return (names, true);
         }
         let named = after_see(piece, entries);

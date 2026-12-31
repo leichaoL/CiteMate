@@ -804,7 +804,8 @@ fn parse_author_year_citations(
                 else {
                     continue;
                 };
-                let (byline, literal) = byline::complete(head, authors, source.references);
+                let (byline, literal) =
+                    byline::complete(head, authors, &paragraph.text[end..], source.references);
                 (authors.as_str(), byline, literal)
             };
         let mut match_abs_start = start - before.len() + head.len() - byline.len();
