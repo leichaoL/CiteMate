@@ -2,6 +2,7 @@
 mod corrections;
 mod current_issue;
 mod reader_tables;
+mod review_flow;
 mod suspects;
 mod word_export;
 use super::return_path::{counter, review_window};
@@ -663,12 +664,15 @@ fn same_path_f5_shows_the_four_resolved_records_after_two_edits() {
     w.label("新增 0　仍有 0　不再出现 4");
     w.click("查看变化");
     w.label("修改对比");
-    w.label("新增 0　仍有 0　不再出现 4");
+    for label in ["全部 4", "新增 0", "仍有 0", "不再出现 4"] {
+        w.label(label);
+    }
     w.click("返回问题");
     assert!(w.app.desk.empty_checklist());
     w.click("全部问题　0 组");
     w.click("修改对比");
-    w.label("新增 0　仍有 0　不再出现 4");
+    w.label("不再出现 4");
+    w.label("上次核查 · 只读");
     w.key(Modifiers::NONE, Key::Escape);
     assert!(w.app.desk.empty_checklist());
     w.key(Modifiers::NONE, Key::F5);
@@ -885,7 +889,10 @@ fn check_saved_edits(saves: [PathBuf; 3]) {
         let change = format!("新增 0　仍有 {remaining}　不再出现 2");
         w.label(&change);
         w.click("查看变化");
-        w.label(&change);
+        w.label(&format!("全部 {}", remaining + 2));
+        w.label("新增 0");
+        w.label(&format!("仍有 {remaining}"));
+        w.label("不再出现 2");
         w.key(Modifiers::NONE, Key::Escape);
         w.label(&format!("全部问题　{groups} 组"));
         assert_eq!(crate::job::version(&work).unwrap(), saved);

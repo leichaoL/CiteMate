@@ -2,6 +2,7 @@ use super::*;
 
 pub(super) struct Position {
     tab: Tab,
+    change_filter: ChangeFilter,
     group: usize,
     point: usize,
     query: String,
@@ -77,6 +78,7 @@ impl Desk {
         };
         self.go_to(Position {
             tab,
+            change_filter: ChangeFilter::All,
             group: 0,
             point: 0,
             query,
@@ -87,6 +89,7 @@ impl Desk {
     fn position(&self) -> Position {
         Position {
             tab: self.tab,
+            change_filter: self.change_filter,
             group: self.selected,
             point: self.point,
             query: self.query.clone(),
@@ -98,6 +101,7 @@ impl Desk {
         self.open = true;
         self.full_text = false;
         self.tab = position.tab;
+        self.change_filter = position.change_filter;
         self.reset_library_filter();
         self.selected = position.group;
         self.point = position.point;
@@ -215,6 +219,43 @@ impl Desk {
         }
     }
 
+    pub(super) fn show_progress(&self) -> bool {
+        self.tab.grouped() && !self.now.issues.is_empty()
+    }
+
+    fn review_progress(&self, ui: &mut egui::Ui) {
+        let total = self.now.issues.len();
+        let checked = self.now.issues.iter().filter(|issue| issue.checked).count();
+        let p = palette(ui);
+        let label = format!("全稿已复核 {checked} / {total} 条");
+        let text = ui
+            .painter()
+            .layout_no_wrap(label, egui::FontId::proportional(14.), p.text_dim);
+        if ui.available_width() < text.size().x {
+            return;
+        }
+        ui.label(text)
+            .on_hover_text("按问题条数统计。一组可以有多条问题，筛选不会改变进度。");
+        let width = ui.available_width().min(104.);
+        if width >= 48. {
+            let (rail, _) = ui.allocate_exact_size(egui::vec2(width, 5.), egui::Sense::hover());
+            ui.painter().rect_filled(rail, 3., p.divider);
+            if checked > 0 {
+                let mut filled = rail;
+                filled.set_width(width * checked as f32 / total as f32);
+                ui.painter().rect_filled(
+                    filled,
+                    3.,
+                    if checked == total {
+                        p.success
+                    } else {
+                        p.accent
+                    },
+                );
+            }
+        }
+    }
+
     pub(super) fn navigation(&mut self, ui: &mut egui::Ui, list: &[(usize, String)]) {
         use egui::{Key, Modifiers};
         let ctx = ui.ctx().clone();
@@ -279,6 +320,10 @@ impl Desk {
                         .add(widgets::button("撤销"))
                         .on_hover_text("Ctrl+Z")
                         .clicked();
+                }
+                if self.show_progress() {
+                    ui.add_space(6.);
+                    self.review_progress(ui);
                 }
             });
         });

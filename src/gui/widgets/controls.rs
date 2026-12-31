@@ -339,7 +339,7 @@ pub(in crate::gui) fn choice(label: impl Into<egui::WidgetText>, selected: bool)
     move |ui: &mut Ui| framed(choice_button(ui, label, selected)).ui(ui)
 }
 
-fn checkmark(ui: &Ui, center: egui::Pos2, color: Color32) {
+pub(in crate::gui) fn checkmark(ui: &Ui, center: egui::Pos2, color: Color32) {
     let points = [
         center + vec2(-4., -0.1),
         center + vec2(-1., 3.),

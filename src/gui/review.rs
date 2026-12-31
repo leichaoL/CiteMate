@@ -1,6 +1,7 @@
 //! 人工复核进度与核查结论分开保存，比较和导出使用原始核查结果。
 #[cfg(test)]
 mod behavior;
+mod changes;
 mod checklist;
 mod comparison;
 mod evidence;
@@ -13,6 +14,7 @@ mod reader;
 mod recheck;
 mod references;
 use super::*;
+use changes::ChangeFilter;
 use citemate::zotero::Report;
 pub(super) use comparison::compare_edit;
 use std::collections::HashMap;
@@ -153,7 +155,8 @@ pub(super) struct Desk {
     reveal: bool,
     undo: Vec<navigation::Change>,
     return_to: Option<navigation::Position>,
-    list_key: Option<(Tab, bool, String)>,
+    change_filter: ChangeFilter,
+    list_key: Option<(Tab, ChangeFilter, bool, String)>,
     visible: Vec<(usize, String)>,
 }
 
@@ -245,6 +248,7 @@ impl Desk {
         self.return_to = None;
         self.list_key = None;
         self.point = 0;
+        self.change_filter = ChangeFilter::All;
         self.previous = old;
         self.unchanged = vec![false; self.now.issues.len()];
         self.resolved.clear();
@@ -278,16 +282,6 @@ impl Desk {
         }
         self.resolved.extend((0..seen.len()).filter(|&i| !seen[i]));
         matches
-    }
-
-    fn change_summary(&self) -> Option<String> {
-        let previous = self.previous.as_ref()?;
-        let kept = previous.issues.len() - self.resolved.len();
-        Some(format!(
-            "新增 {}　仍有 {kept}　不再出现 {}",
-            self.now.issues.len() - kept,
-            self.resolved.len()
-        ))
     }
 
     pub(super) fn overview(
@@ -588,12 +582,20 @@ impl Desk {
         } else {
             &self.previous.as_ref().unwrap().issues[self.resolved[i - self.now.issues.len()]]
         };
-        ui.label(&row.status);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(widgets::heading(&row.status, 18.));
+            let source = if current {
+                "本次核查"
+            } else {
+                "上次核查 · 只读"
+            };
+            ui.colored_label(palette(ui).text_dim, source);
+        });
         if !row.section.is_empty() {
             ui.label(&row.section);
         }
         ui.separator();
-        ui.label("原文");
+        ui.label(if current { "原文" } else { "上次原文" });
         ui.label(&row.raw);
         ui.add_space(8.);
         ui.label("核查依据");
@@ -737,43 +739,118 @@ impl Desk {
                     }
                 };
                 let mark = if g.members.iter().all(|&k| self.now.issues[k].checked) {
-                    "✓ "
+                    "已复核 · "
                 } else {
                     ""
                 };
                 list.push((i, format!("{mark}{label}")));
             }
-        } else {
-            let n = self.now.issues.len();
-            for (i, r) in self.now.issues.iter().enumerate().chain(
-                self.resolved
-                    .iter()
-                    .enumerate()
-                    .filter(|_| changes)
-                    .map(|(i, &k)| (n + i, &self.previous.as_ref().unwrap().issues[k])),
-            ) {
-                if self.pending && (r.checked || i >= n) {
-                    continue;
-                }
-
-                let prefix = if !changes {
-                    ""
-                } else if i >= n {
-                    "不再出现　"
-                } else if self.unchanged[i] {
-                    "仍有　"
-                } else {
-                    "新增　"
-                };
-                let mark = if r.checked { "✓ " } else { "" };
-                let label = format!("{prefix}{mark}{}　{}", r.status, r.raw);
-                if r.matches_query(q) || label.to_lowercase().contains(q) {
-                    list.push((i, label));
-                }
-            }
+        } else if changes {
+            list.extend(self.change_rows(q, self.pending));
         }
 
         list
+    }
+
+    fn empty_results(&mut self, ui: &mut egui::Ui, res: &CheckResult, q: &str, height: f32) {
+        if self.empty_checklist() {
+            let (title, detail) = if res.citations.is_empty() {
+                let detail = if self.reader.notice().is_some() {
+                    "可先核对上方查漏提示，再检查核查范围和引文格式。"
+                } else {
+                    "请检查核查范围和引文格式。"
+                };
+                ("未检测到正文引文", detail)
+            } else {
+                self.reader.notice().unwrap_or((
+                    "未发现需核对的问题",
+                    "可用“全文查漏”检查是否还有未识别的引文。",
+                ))
+            };
+            widgets::empty_notice(ui, height, title, detail);
+            return;
+        }
+        let has_changes = self.tab == Tab::Changes;
+        if has_changes && self.now.issues.is_empty() && self.resolved.is_empty() {
+            widgets::empty_notice(
+                ui,
+                height,
+                "两次问题清单均为空",
+                "可返回问题清单查看全稿统计。",
+            );
+            return;
+        }
+        // 有搜索词时，先区分零命中和“只看待复核”隐藏的命中。
+        let hidden = if !self.pending {
+            None
+        } else if has_changes {
+            self.change_rows(q, false).next().map(|(i, _)| i)
+        } else {
+            self.groups
+                .iter()
+                .filter(|g| self.tab.includes(g))
+                .flat_map(|g| g.members.iter().copied())
+                .find(|&i| self.now.issues[i].matches_query(q))
+        };
+        if let Some(first) = hidden {
+            let title = if first >= self.now.issues.len() {
+                "上次的记录已被隐藏"
+            } else if !q.is_empty() {
+                "符合搜索条件的问题已复核"
+            } else {
+                "当前范围已全部复核"
+            };
+            let detail = if has_changes {
+                "“只看待复核”仅显示本次还需要复核的问题。"
+            } else {
+                "复核标记只记录进度，核查结果保持不变。"
+            };
+            widgets::empty_notice(ui, height, title, detail);
+            if ui
+                .vertical_centered(|ui| ui.add(widgets::button("取消待复核筛选")).clicked())
+                .inner
+            {
+                self.pending = false;
+            }
+        } else if !q.is_empty() {
+            widgets::empty_notice(
+                ui,
+                height,
+                "没有符合条件的记录",
+                "试试其他作者、年份或题名。",
+            );
+            if ui
+                .vertical_centered(|ui| ui.add(widgets::button("清除搜索")).clicked())
+                .inner
+            {
+                self.query.clear();
+            }
+        } else if has_changes {
+            let title = match self.change_filter {
+                ChangeFilter::Added => "本次没有新增问题",
+                ChangeFilter::Kept => "两次核查没有相同的问题",
+                ChangeFilter::Gone if self.previous.as_ref().unwrap().issues.is_empty() => {
+                    "上次核查未发现问题"
+                }
+                ChangeFilter::Gone => "上次发现的问题仍然存在",
+                ChangeFilter::All => unreachable!(),
+            };
+            widgets::empty_notice(ui, height, title, "选择“全部”查看两次核查的记录。");
+        } else if self.tab == Tab::References {
+            widgets::empty_notice(
+                ui,
+                height,
+                "没有符合条件的记录",
+                "请检查文献筛选条件或参考文献范围。",
+            );
+        } else {
+            let title = if self.tab == Tab::Format {
+                "没有格式问题"
+            } else {
+                "没有对应问题"
+            };
+            widgets::empty_notice(ui, height, title, "可切换到“全部问题”查看其他类别。");
+        }
     }
 
     pub(super) fn content(
@@ -791,13 +868,11 @@ impl Desk {
         let mut choice = editing::Choice::default();
         let changes = self.tab == Tab::Changes;
         if changes {
-            if let Some(summary) = self.change_summary() {
-                ui.label(summary);
-            }
+            self.change_controls(ui);
         }
         let q = self.query.trim().to_lowercase();
 
-        let key = (self.tab, self.pending, q.clone());
+        let key = (self.tab, self.change_filter, self.pending, q.clone());
         if self.list_key.as_ref() != Some(&key) {
             self.visible = if self.tab == Tab::References {
                 self.reference_list(res, &q, library)
@@ -823,28 +898,7 @@ impl Desk {
         ui.allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
             ui.set_min_height(height);
             if list.is_empty() {
-                let (message, detail) = if self.empty_checklist() {
-                    if res.citations.is_empty() {
-                        let detail = if self.reader.notice().is_some() {
-                            "可先核对上方查漏提示，再检查核查范围和引文格式。"
-                        } else {
-                            "请检查核查范围和引文格式。"
-                        };
-                        ("未检测到正文引文", detail)
-                    } else {
-                        self.reader.notice().unwrap_or((
-                            "未发现需核对的问题",
-                            "可用“全文查漏”检查是否还有未识别的引文。",
-                        ))
-                    }
-                } else if changes && self.now.issues.is_empty() && self.resolved.is_empty() {
-                    ("两次问题清单均为空", "可返回问题清单查看全稿统计。")
-                } else if self.pending && q.is_empty() {
-                    ("当前范围已全部复核", "取消“只看待复核”可查看已复核的记录。")
-                } else {
-                    ("没有符合条件的记录", "更换关键词或调整复核范围。")
-                };
-                widgets::empty_notice(ui, height, message, detail);
+                self.empty_results(ui, res, &q, height);
             } else if self.tab.grouped() {
                 if self.margin {
                     self.margin_view(ui, res, height, &mut choice, library);
@@ -858,7 +912,7 @@ impl Desk {
         if choice.0.is_some() {
             ui.disable();
         }
-        if !list.is_empty() || !self.undo.is_empty() {
+        if !list.is_empty() || !self.undo.is_empty() || self.show_progress() {
             self.navigation(ui, &list);
         }
         self.visible = list;
@@ -894,16 +948,22 @@ impl Desk {
                 let current = self.selected;
                 for (id, label) in &list[range] {
                     let (rect, response) = widgets::selectable_row(ui, size, *id == current, label);
+                    let (left, content) = if self.tab == Tab::Changes {
+                        self.change_badge(ui, rect, *id);
+                        (88., label.split_once('　').unwrap().1)
+                    } else {
+                        (12., label.as_str())
+                    };
                     let text = egui::WidgetText::from(
-                        egui::RichText::new(label).family(egui::FontFamily::Proportional),
+                        egui::RichText::new(content).family(egui::FontFamily::Proportional),
                     );
                     let galley = text.into_galley(
                         ui,
                         Some(egui::TextWrapMode::Truncate),
-                        rect.width() - 24.,
+                        rect.width() - left - 12.,
                         egui::TextStyle::Button,
                     );
-                    let pos = rect.left_center() + egui::vec2(12., -galley.size().y / 2.);
+                    let pos = rect.left_center() + egui::vec2(left, -galley.size().y / 2.);
                     ui.painter().galley(pos, galley, color);
                     if response.on_hover_text(label).clicked() {
                         self.selected = *id;

@@ -13,14 +13,94 @@ pub(super) struct Panel {
     issues_only: bool,
     csv: bool,
     worker: Option<Receiver<Vec<Receipt>>>,
-    saved: Vec<String>,
+    saved: Vec<SavedFile>,
     errors: Vec<String>,
     reset_scroll: bool,
 }
 
 struct Receipt {
     word: bool,
-    result: anyhow::Result<String>,
+    result: anyhow::Result<SavedFile>,
+}
+
+struct SavedFile {
+    path: PathBuf,
+    summary: String,
+}
+
+impl SavedFile {
+    fn show(&self, ui: &mut egui::Ui) {
+        let p = palette(ui);
+        let path = self.path.display().to_string();
+        ui.horizontal_top(|ui| {
+            let width = ui.available_width() - ui.spacing().item_spacing.x - 88.;
+            ui.vertical(|ui| {
+                ui.set_width(width);
+                ui.add(egui::Label::new(&path).wrap());
+                ui.colored_label(p.status_ink(p.success), &self.summary);
+            });
+            let id = ui.make_persistent_id(("copied_path", &self.path));
+            let copied = ui
+                .data(|d| d.get_temp::<std::time::Instant>(id))
+                .and_then(|at| std::time::Duration::from_secs(2).checked_sub(at.elapsed()));
+            let label = if let Some(left) = copied {
+                ui.ctx().request_repaint_after(left);
+                "已复制"
+            } else {
+                "复制路径"
+            };
+            if ui
+                .add_sized([88., widgets::CONTROL_HEIGHT], widgets::button(label))
+                .accessible_name(format!(
+                    "{label} {}",
+                    self.path.file_name().unwrap().to_string_lossy()
+                ))
+                .on_hover_text(&path)
+                .clicked()
+            {
+                ui.ctx().copy_text(path);
+                ui.data_mut(|d| d.insert_temp(id, std::time::Instant::now()));
+            }
+        });
+    }
+}
+
+fn field(ui: &mut egui::Ui, width: f32, body: impl FnOnce(&mut egui::Ui)) {
+    ui.allocate_ui_with_layout(
+        egui::vec2(width, widgets::CONTROL_HEIGHT),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.set_min_width(width);
+            body(ui);
+        },
+    );
+}
+
+fn option_row(ui: &mut egui::Ui, title: &str, body: impl FnOnce(&mut egui::Ui)) {
+    ui.horizontal(|ui| {
+        field(ui, 82., |ui| {
+            ui.colored_label(palette(ui).text_dim, title);
+        });
+        body(ui);
+    });
+}
+
+// 长路径优先保留最靠近输出文件的目录，完整地址仍可悬停查看。
+fn folder_label(ui: &egui::Ui, folder: &Path, original: &Path) -> String {
+    if folder == original {
+        return "与原稿同一文件夹".into();
+    }
+    let path = folder.display().to_string();
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(path.clone(), font.clone(), palette(ui).text);
+    if galley.size().x <= ui.available_width() {
+        return path;
+    }
+    let cutoff = galley.size().x - ui.available_width() + font.size + 2.;
+    let start = galley.rows[0].glyphs.partition_point(|g| g.pos.x < cutoff);
+    format!("…{}", path.chars().skip(start).collect::<String>())
 }
 
 impl Panel {
@@ -76,19 +156,17 @@ impl Panel {
                     overwrite: false,
                 };
                 let result = doc.highlight(&dest, palette, review).map(|s| {
-                    let mut receipt = format!(
-                        "{}　已高亮 {} 处，跳过 {} 处",
-                        s.output_path.display(),
-                        s.highlighted,
-                        s.skipped
-                    );
+                    let mut summary = format!("已高亮 {} 处，跳过 {} 处", s.highlighted, s.skipped);
                     if review.comments != citemate::CommentScope::Off {
-                        receipt.push_str(&format!(
+                        summary.push_str(&format!(
                             "　新增批注 {} 处，批注跳过 {} 处",
                             s.comments, s.comments_skipped
                         ));
                     }
-                    receipt
+                    SavedFile {
+                        path: s.output_path,
+                        summary,
+                    }
                 });
                 results.push(Receipt { word: true, result });
             }
@@ -99,11 +177,10 @@ impl Panel {
                         "文稿自核查后已变化，请重新核查后导出 CSV。"
                     );
                     write_report(&doc.result.rows, &path, &doc.input, false)?;
-                    Ok(format!(
-                        "{}　共 {} 行",
-                        path.display(),
-                        doc.result.rows.len()
-                    ))
+                    Ok(SavedFile {
+                        path,
+                        summary: format!("CSV 明细　共 {} 行", doc.result.rows.len()),
+                    })
                 });
                 results.push(Receipt {
                     word: false,
@@ -179,41 +256,49 @@ impl ReferenceCheckerApp {
             ui.separator();
             if !done {
                 ui.add_enabled_ui(!running, |ui| {
-                    ui.horizontal(|ui| {
-                        widgets::checkbox(ui, &mut panel.word, "高亮 Word 副本");
+                    option_row(ui, "导出内容", |ui| {
+                        field(ui, 172., |ui| {
+                            widgets::checkbox(ui, &mut panel.word, "高亮 Word 副本");
+                        });
                         widgets::checkbox(ui, &mut panel.csv, "CSV 明细");
                     });
                     ui.add_enabled_ui(panel.word, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label("Word 选项");
-                            widgets::checkbox(ui, &mut panel.comments, "添加问题批注")
-                                .on_hover_text(
-                                    "给正文引文和文末条目的问题添加批注。脚注和尾注只高亮。",
-                                );
+                        option_row(ui, "Word 选项", |ui| {
+                            field(ui, 172., |ui| {
+                                widgets::checkbox(ui, &mut panel.comments, "添加问题批注")
+                                    .on_hover_text(
+                                        "给正文引文和文末条目的问题添加批注。脚注和尾注只高亮。",
+                                    );
+                            });
                             widgets::checkbox(ui, &mut panel.issues_only, "仅高亮问题引文")
                                 .on_hover_text(
                                     "略过已匹配且格式正确的引文。文末未引用条目仍标红。",
                                 );
                         });
                     });
-                    let folder = panel
-                        .folder
-                        .get_or_insert_with(|| doc.input.parent().unwrap().to_owned());
-                    ui.horizontal(|ui| {
-                        if ui.add(widgets::button("更换目录…")).clicked() {
+                    let original = doc.input.parent().unwrap();
+                    let folder = panel.folder.get_or_insert_with(|| original.to_owned());
+                    option_row(ui, "保存到", |ui| {
+                        let width = ui.available_width() - ui.spacing().item_spacing.x - 104.;
+                        field(ui, width, |ui| {
+                            ui.add(egui::Label::new(folder_label(ui, folder, original)).truncate())
+                                .on_hover_text(folder.display().to_string());
+                        });
+                        if ui
+                            .add_sized(
+                                [104., widgets::CONTROL_HEIGHT],
+                                widgets::button("更换目录…"),
+                            )
+                            .clicked()
+                        {
                             if let Some(path) =
                                 rfd::FileDialog::new().set_directory(&*folder).pick_folder()
                             {
                                 *folder = path;
                             }
                         }
-                        ui.add(egui::Label::new(folder.display().to_string()).truncate())
-                            .on_hover_text(folder.display().to_string());
                     });
-                    ui.colored_label(
-                        p.text_dim,
-                        "按本次核查结果导出，不受筛选和复核标记影响。只写新文件。",
-                    );
+                    ui.colored_label(p.text_dim, "仅新建文件。清单筛选和复核标记不影响导出范围。");
                 });
             }
             let mut scroll = widgets::dialog_scroll(ui, 150.);
@@ -222,8 +307,8 @@ impl ReferenceCheckerApp {
                 panel.reset_scroll = widgets::residual_scroll(ui);
             }
             scroll.show(ui, |ui| {
-                for message in &panel.saved {
-                    ui.colored_label(p.status_ink(p.success), message);
+                for file in &panel.saved {
+                    file.show(ui);
                 }
                 for error in &panel.errors {
                     ui.colored_label(p.status_ink(p.error), error);
@@ -291,6 +376,22 @@ impl ReferenceCheckerApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn abbreviated_destination_keeps_the_last_directory_visible() {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(theme::configure_fonts(&ctx));
+        let _ = test_frame::ui(ctx, Default::default(), |ui| {
+            ui.set_width(300.);
+            let original = Path::new(r"C:\文稿");
+            let other = Path::new(r"D:\第二版");
+            assert_eq!(folder_label(ui, other, original), other.to_str().unwrap());
+            let path = other.join("资料".repeat(48)).join("给合作者");
+            let label = folder_label(ui, &path, original);
+            assert!(label.starts_with('…') && label.ends_with(r"\给合作者"));
+            assert!(ui.label(label).rect.width() <= 300.);
+        });
+    }
 
     impl Panel {
         // 固定两项输出路径以复现重名，避开自动命名时的时钟差异。
@@ -361,7 +462,7 @@ mod tests {
             finish(&mut panel);
             assert_eq!((panel.word, panel.csv), (word_taken, !word_taken));
             assert_eq!((panel.saved.len(), panel.errors.len()), (1, 1));
-            assert!(panel.saved[0].contains(&saved.display().to_string()));
+            assert_eq!(&panel.saved[0].path, saved);
             assert!(panel.errors[0].contains(&busy.display().to_string()));
             let bytes = fs::read(saved).unwrap();
             let stamp = version(saved).unwrap();
@@ -377,7 +478,7 @@ mod tests {
                 .collect::<Vec<_>>();
             assert_eq!(files.len(), 1);
             assert_eq!(files[0].extension(), busy.extension());
-            assert!(panel.saved[1].contains(&files[0].display().to_string()));
+            assert_eq!(panel.saved[1].path, files[0]);
             assert_eq!(fs::read(busy).unwrap(), b"existing");
             assert_eq!(fs::read(saved).unwrap(), bytes);
             assert_eq!(version(saved).unwrap(), stamp);

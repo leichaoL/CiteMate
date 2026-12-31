@@ -292,7 +292,8 @@ pub(super) fn draw_help_modal(context: &egui::Context, open: &mut bool, icons: &
             ui.separator();
             ui.label(heading("核对原文", 16.));
             ui.label("选中一条问题，对照原句和文末候选。要改稿，先在 Word 中打开原稿，再点「定位到 Word」。未打开的文件会以只读方式打开。右键点定位按钮可复制原文。");
-            ui.label("复核进度按文稿路径和核查选项保存。重新打开时，依据未变的问题会保留标记。");
+            ui.label("底栏左侧是当前位置，右侧按条统计全稿复核进度。用相同路径和核查选项重开文稿，未变化的问题会保留标记。");
+            ui.label("保存改稿后按 F5，点「查看变化」。切换「新增」「仍有」「不再出现」查看各类记录。「不再出现」显示上次的原文，只供对照。");
             ui.separator();
             ui.label(heading("程序读错了怎么办", 16.));
             ui.label("正文漏读时，在「全文查漏」里点疑点，选「确认为引文」，或拖选同段原文，点「设为引文」。误识别可选「这不是引文」。");
@@ -300,7 +301,7 @@ pub(super) fn draw_help_modal(context: &egui::Context, open: &mut bool, icons: &
             ui.label("纠错会重新核查，保留 Word 原文。其他文稿中相同的内容也可能沿用纠错，可在「更多 → 纠错记忆」查看或删除。「仅做标记」只供本次复核。");
             ui.separator();
             ui.label(heading("导出与替换", 16.));
-            ui.label("要在 Word 中逐条查看原因，选「高亮 Word 副本」，勾选「添加问题批注」。导出范围不受清单筛选影响。");
+            ui.label("要在 Word 中查看问题原因，选「高亮 Word 副本」，勾选「添加问题批注」。导出覆盖全稿，完成后可复制文件路径。");
             ui.label("选定期刊后，在「文献写法」对照原文和建议。替换默认写入修订副本。直接修改原稿前请核对文件和勾选项，确认后程序会先备份。");
             ui.label("点击知网、谷歌学术等站点会将检索框中的文字发送给该站点。「打开原文」只使用 DOI。");
             ui.horizontal(|ui| {

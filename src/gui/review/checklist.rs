@@ -118,9 +118,6 @@ impl Desk {
         } else {
             reference = r.related.clone();
         }
-        if members.iter().all(|&i| issues[i].checked) {
-            problem = format!("✓ {problem}");
-        }
         let show = |value: String| {
             if value.is_empty() {
                 "—".into()
@@ -159,7 +156,7 @@ impl Desk {
             let (header, _) = ui.allocate_exact_size(egui::vec2(w, 32.), egui::Sense::hover());
             ui.painter().rect_filled(header, 9., glass::detail_fill(ui));
             let titles = ["问题", "正文引文", "文末文献或格式要求"];
-            draw_cells(ui, header, titles, 13., None);
+            draw_cells(ui, header, titles, 13., Marker::Header);
             scroll.show_rows(ui, row_h, list.len(), |ui, range| {
                 let current = self.selected;
                 for index in range {
@@ -177,17 +174,20 @@ impl Desk {
                     let cells = self.columns(res, *id, &q);
                     let members = &self.groups[*id].members;
                     let marker = if members.iter().all(|&i| self.now.issues[i].checked) {
-                        p.success
+                        Marker::Reviewed
                     } else {
                         let index = self.first_visible(&self.groups[*id], &q).unwrap();
-                        widgets::status_color(p, &res.rows[self.now.issues[index].row_index])
+                        Marker::Issue(widgets::status_color(
+                            p,
+                            &res.rows[self.now.issues[index].row_index],
+                        ))
                     };
                     draw_cells(
                         ui,
                         rect,
                         cells.each_ref().map(String::as_str),
                         self.reading.max(14) as f32,
-                        Some(marker),
+                        marker,
                     );
                     if response.clicked() {
                         if !selected {
@@ -311,27 +311,32 @@ impl Desk {
     }
 }
 
-fn draw_cells(
-    ui: &egui::Ui,
-    rect: egui::Rect,
-    cells: [&str; 3],
-    size: f32,
-    marker: Option<egui::Color32>,
-) {
+enum Marker {
+    Header,
+    Issue(egui::Color32),
+    Reviewed,
+}
+
+fn draw_cells(ui: &egui::Ui, rect: egui::Rect, cells: [&str; 3], size: f32, marker: Marker) {
     let p = palette(ui);
+    let header = matches!(marker, Marker::Header);
+    let center = rect.left_center() + egui::vec2(16., 0.);
+    match marker {
+        Marker::Header => {}
+        Marker::Issue(color) => {
+            ui.painter().circle_filled(center, 4., color);
+        }
+        Marker::Reviewed => widgets::checkmark(ui, center, p.status_ink(p.success)),
+    }
     let edges = [0., 0.24, 0.56, 1.];
     for (i, text) in cells.iter().enumerate() {
         let mut left = rect.left() + rect.width() * edges[i] + 12.;
         let mut width = rect.width() * (edges[i + 1] - edges[i]) - 22.;
-        if i == 0 {
-            if let Some(color) = marker {
-                ui.painter()
-                    .circle_filled(egui::pos2(left + 4., rect.center().y), 4., color);
-                left += 16.;
-                width -= 16.;
-            }
+        if i == 0 && !header {
+            left += 16.;
+            width -= 16.;
         }
-        let color = if marker.is_none() { p.text_dim } else { p.text };
+        let color = if header { p.text_dim } else { p.text };
         let mut job = egui::text::LayoutJob::simple_singleline(
             text.replace(['\n', '\r'], " "),
             egui::FontId::proportional(size),
