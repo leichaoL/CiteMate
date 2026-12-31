@@ -3,6 +3,134 @@ use super::behavior::{check, check_xml};
 use super::*;
 
 #[test]
+fn review_progress_follows_context_when_an_occurrence_moves_or_disappears() {
+    let d1 = "农田观测；详见（陈禾，2018）。";
+    let d2 = "水温记录；详见（陈禾，2018）。";
+    let a = "作物样本（陈禾，2018）。";
+    let b = "地形资料（陈禾，2018）。";
+    let c = "温度记录（陈禾，2018）。";
+    let doc = |mut lines: Vec<&str>| {
+        lines.extend(["参考文献", "陈禾，2019，《虚构书目》。"]);
+        check(&lines, CslMode::Off)
+    };
+    for (before, marked, after, expected) in [
+        (vec![a, b], 0, vec![b], None),
+        (vec![a, b], 1, vec![b], Some(0)),
+        (vec![a, b], 1, vec![b, a], Some(0)),
+        (vec![a, b], 1, vec![c, a, b], Some(2)),
+        (vec![b], 0, vec![c, b], Some(1)),
+        (vec![a, a], 0, vec![a], None),
+        (vec![a], 0, vec![a, a], None),
+        (vec![a, b, b], 1, vec![c, b, b], None),
+        (vec![d1, d2], 1, vec![d2, d1], Some(0)),
+        (vec![d1, d2], 1, vec![d2], Some(0)),
+        (vec![d1, d2], 0, vec![d2], None),
+        (vec![d2], 0, vec![d1, d2], Some(1)),
+        (
+            vec!["作物（陈禾，2018）。地形（陈禾，2018）。"],
+            1,
+            vec!["地形（陈禾，2018）。"],
+            Some(0),
+        ),
+        (
+            vec!["作物（陈禾，2018）。地形（陈禾，2018）。"],
+            0,
+            vec!["地形（陈禾，2018）。"],
+            None,
+        ),
+    ] {
+        let old = doc(before);
+        let mut new = doc(after);
+        new.input.clone_from(&old.input);
+        let checked = |desk: &Desk| {
+            desk.now
+                .issues
+                .iter()
+                .enumerate()
+                .filter_map(|(i, r)| r.checked.then_some(i))
+                .collect::<Vec<_>>()
+        };
+        let mut d = Desk::default();
+        d.update(&old);
+        d.toggle(&[marked]);
+        d.update(&new);
+        let wanted: Vec<_> = expected.into_iter().collect();
+        assert_eq!(checked(&d), wanted, "F5");
+
+        let dir = tempfile::tempdir().unwrap();
+        let prefs = dir.path().join("preferences.json");
+        let open = |doc| {
+            let mut desk = Desk::default();
+            desk.update_review(doc, vec![], Some(&prefs));
+            assert!(desk.progress_error.is_none());
+            desk
+        };
+        open(&old).toggle(&[marked]);
+        assert_eq!(checked(&open(&new)), wanted, "reopen");
+        let raw = std::fs::read_to_string(dir.path().join("review-progress.json")).unwrap();
+        assert!(!raw.contains("地形") && !raw.contains("温度") && !raw.contains("陈禾"));
+    }
+}
+
+#[test]
+fn recheck_position_stays_in_a_group_when_a_new_citation_precedes_its_old_members() {
+    let first = "地形资料（陈禾，2018）。";
+    let second = "另一处（李明，2020）。";
+    let entry = "陈禾，2019，《作物》。";
+    let old = check(&[first, second, "参考文献", entry], CslMode::Off);
+    let mut d = Desk::default();
+    d.update(&old);
+    assert_eq!(d.groups[0].members, [0, 2]);
+    let mut new = check(
+        &["作物样本（陈禾，2018）。", first, second, "参考文献", entry],
+        CslMode::Off,
+    );
+    new.input.clone_from(&old.input);
+    d.update(&new);
+    assert_eq!(d.current(), [0, 1, 3]);
+}
+
+#[test]
+fn recheck_position_follows_current_and_next_visible_format_occurrence() {
+    let doc = |text: &str| {
+        check(
+            &[
+                text,
+                "参考文献",
+                "[1] 甲",
+                "[2] 乙",
+                "[3] 丙",
+                "[4] 丁",
+                "[5] 戊",
+            ],
+            CslMode::parse("gb-numeric").unwrap(),
+        )
+    };
+    let old = doc("资料[1, 2, 3]。另见[2, 3, 4]。还有[3, 4, 5]。");
+    let mut d = Desk::default();
+    d.update(&old);
+    d.select_tab(Tab::Format);
+    assert_eq!(d.groups[0].members.len(), 3);
+    d.toggle(&[0]);
+    d.point = 1;
+    d.query = "3".into();
+    d.pending = true;
+    d.update(&old);
+    assert!(d.pending && d.tab == Tab::Format && d.query == "3");
+    assert_eq!(d.current(), [1]);
+    let mut changed = doc("新加[1, 3, 5]。资料[1, 2, 3]。还有[3, 4, 5]。");
+    changed.input.clone_from(&old.input);
+    d.update(&changed);
+    assert!(d.pending && d.tab == Tab::Format && d.query == "3");
+    assert_eq!(d.current(), [2]);
+    assert!(d.now.issues[1].checked);
+    d.query = "没有此词".into();
+    d.update(&changed);
+    assert!(d.pending && d.query == "没有此词");
+    assert!(d.filtered_list(&changed.result, &d.query, false).is_empty());
+}
+
+#[test]
 fn review_progress_preserves_occurrence_order_and_discards_changed_evidence() {
     let folder = tempfile::tempdir().unwrap();
     let prefs = folder.path().join("preferences.json");

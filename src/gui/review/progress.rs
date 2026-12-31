@@ -6,13 +6,137 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
+#[derive(Clone, Copy)]
+pub(super) struct ContextKeys {
+    sentence: [u8; 32],
+    paragraph: [u8; 32],
+}
+
+// 同段其他句子可能被删除。同一句话又可能出现在不同段落，因而分别核对两种范围。
+pub(super) fn context(c: &citemate::Citation) -> ContextKeys {
+    let text = &c.paragraph.text;
+    let (start, end) = c.span.unwrap_or((0, text.len()));
+    let (left, right) = (&text[..start], &text[end..]);
+    let from = left.char_indices().rev().nth(23).map_or(0, |(i, _)| i);
+    let to = right.char_indices().nth(24).map_or(right.len(), |(i, _)| i);
+    let (left, right) = (&left[from..], &right[..to]);
+    let boundary = ['。', '？', '！', '；', ';', '!', '?'];
+    let hash = |a: &str, b: &str| {
+        Sha256::new()
+            .chain_update(a)
+            .chain_update([0])
+            .chain_update(b)
+            .finalize()
+            .into()
+    };
+    ContextKeys {
+        sentence: hash(
+            left.rsplit(boundary).next().unwrap(),
+            right.split(boundary).next().unwrap(),
+        ),
+        paragraph: hash(left, right),
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
+enum Anchor {
+    Ordinal(usize),
+    Single,
+    Sentence([u8; 32]),
+    Paragraph([u8; 32]),
+    Sequence([u8; 32], usize),
+}
+
+// 唯一出现的引文允许改动上下文。增删重复项时只认能唯一定位的那处。
+// 连上下文也完全相同的多处，只有整组上下文序列未变时才沿用组内顺序。
+fn anchors(rows: &[Issue]) -> Vec<Vec<Anchor>> {
+    let mut groups = HashMap::new();
+    for (i, row) in rows.iter().enumerate() {
+        groups
+            .entry((row.key(), &row.story))
+            .or_insert_with(Vec::new)
+            .push(i);
+    }
+    let mut result = vec![vec![]; rows.len()];
+    for ids in groups.values() {
+        let mut sentences = HashMap::new();
+        let mut paragraphs = HashMap::new();
+        let mut sequence = Sha256::new();
+        for &i in ids {
+            if let Some(context) = rows[i].context {
+                *sentences.entry(context.sentence).or_insert(0) += 1;
+                *paragraphs.entry(context.paragraph).or_insert(0) += 1;
+                sequence.update(context.paragraph);
+            }
+        }
+        let sequence = sequence.finalize().into();
+        for (pos, &i) in ids.iter().enumerate() {
+            let Some(context) = rows[i].context else {
+                result[i].push(Anchor::Ordinal(pos));
+                continue;
+            };
+            if ids.len() == 1 {
+                result[i].push(Anchor::Single);
+            }
+            if sentences[&context.sentence] == 1 {
+                result[i].push(Anchor::Sentence(context.sentence));
+            }
+            result[i].push(if paragraphs[&context.paragraph] == 1 {
+                Anchor::Paragraph(context.paragraph)
+            } else {
+                Anchor::Sequence(sequence, pos)
+            });
+        }
+    }
+    result
+}
+
+pub(super) fn corresponding(old: &[Issue], new: &[Issue]) -> Vec<Option<usize>> {
+    let mut prior = HashMap::new();
+    for (i, keys) in anchors(old).into_iter().enumerate() {
+        for key in keys {
+            prior.insert((old[i].key(), &old[i].story, key), i);
+        }
+    }
+    new.iter()
+        .zip(anchors(new))
+        .map(|(row, keys)| {
+            keys.into_iter()
+                .find_map(|key| prior.get(&(row.key(), &row.story, key)).copied())
+        })
+        .collect()
+}
+
 type Marks = BTreeSet<String>;
 type Book = BTreeMap<String, Marks>;
+
+#[test]
+fn review_progress_legacy_citations_lack_context_but_reference_marks_stay() {
+    use citemate::CslMode;
+    let folder = tempfile::tempdir().unwrap();
+    let prefs = folder.path().join("preferences.json");
+    let doc = super::behavior::check(
+        &["研究（陈禾，2018）。", "参考文献", "陈禾，2019，《甲》。"],
+        CslMode::Off,
+    );
+    let now = Snapshot::new(&doc.result, &doc.options);
+    let store = Store::open(&prefs, &doc.input, &now).unwrap();
+    let old: Marks = now
+        .issues
+        .iter()
+        .map(|r| digest((&store.document, r.key(), 0usize)).unwrap())
+        .collect();
+    let book = Book::from([(store.document, old)]);
+    std::fs::write(&store.path, serde_json::to_vec(&book).unwrap()).unwrap();
+    let mut desk = Desk::default();
+    desk.update_review(&doc, vec![], Some(&prefs));
+    assert!(!desk.now.issues[0].checked && desk.now.issues[1].checked);
+}
 
 pub(super) struct Store {
     path: PathBuf,
     document: String,
-    keys: Vec<String>,
+    keys: Vec<Vec<String>>,
     saved: Marks,
 }
 
@@ -41,18 +165,20 @@ impl Store {
     }
 
     fn bind(&mut self, rows: &mut [Issue], restore: bool) -> Result<()> {
-        // 与 F5 的 compare 一致，同一章节同一问题按出现次序逐条对应。
-        let mut occurrences = HashMap::new();
         self.keys.clear();
-        for row in rows.iter() {
-            let ordinal = occurrences.entry(row.key()).or_insert(0usize);
-            self.keys
-                .push(digest((&self.document, row.key(), *ordinal))?);
-            *ordinal += 1;
+        for (row, anchors) in rows.iter().zip(anchors(rows)) {
+            let mut keys = Vec::new();
+            for anchor in anchors {
+                keys.push(match anchor {
+                    Anchor::Ordinal(i) => digest((&self.document, row.key(), i))?,
+                    _ => digest((&self.document, row.key(), &row.story, anchor))?,
+                });
+            }
+            self.keys.push(keys);
         }
         if restore {
-            for (row, key) in rows.iter_mut().zip(&self.keys) {
-                row.checked = self.saved.contains(key);
+            for (row, keys) in rows.iter_mut().zip(&self.keys) {
+                row.checked = keys.iter().any(|k| self.saved.contains(k));
             }
         }
         self.save(rows)
@@ -63,7 +189,7 @@ impl Store {
             .iter()
             .zip(&self.keys)
             .filter(|(row, _)| row.checked)
-            .map(|(_, key)| key.clone())
+            .flat_map(|(_, keys)| keys.iter().cloned())
             .collect();
         if marks == self.saved {
             return Ok(());

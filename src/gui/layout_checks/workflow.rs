@@ -465,13 +465,12 @@ fn cancelling_export_then_retrying_restores_all_rows_without_changing_review_pro
 fn comparison_preserves_the_filter_and_position_in_the_margin() {
     let mut w = review_window();
     let doc = w.checked_document();
-    w.app.desk.update(&doc);
-    w.frame(vec![]);
     w.click("原文旁注");
-    w.key(Modifiers::CTRL, Key::F);
-    w.frame(vec![Event::Text("2018".into())]);
-    w.click("只看待复核");
-    w.key(Modifiers::NONE, Key::ArrowDown);
+    assert_eq!(counter(&w), (2, 3));
+    w.key(Modifiers::NONE, Key::F5);
+    w.finish_pending();
+    assert!(w.app.desk.margin);
+    assert_eq!(w.app.desk.query, "2018");
     assert_eq!(counter(&w), (2, 3));
     w.label("引文已匹配 0 / 3");
     w.label("文献已引用 0 / 3");
@@ -737,6 +736,23 @@ fn review_progress_unavailable_directory_shows_a_result_warning() {
     w.click("开始核查");
     w.checked_document();
     w.label("复核进度未保存");
+}
+
+#[test]
+fn f5_and_recheck_button_retain_the_filtered_problem_list() {
+    let mut w = review_window();
+    let before = counter(&w);
+    assert_eq!(before, (2, 3));
+    for button in [false, true] {
+        if button {
+            w.click("重新核查");
+        } else {
+            w.key(Modifiers::NONE, Key::F5);
+        }
+        w.finish_pending();
+        assert_eq!(w.app.desk.query, "2018");
+        assert_eq!(counter(&w), before);
+    }
 }
 
 #[test]

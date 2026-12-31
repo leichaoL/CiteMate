@@ -20,6 +20,8 @@ use std::collections::HashMap;
 #[derive(Clone, Default)]
 struct Issue {
     row_index: usize,
+    story: String,
+    context: Option<progress::ContextKeys>,
     evidence: identity::Evidence,
     status: String,
     raw: String,
@@ -46,6 +48,14 @@ impl Snapshot {
             .filter(|(_, r)| r.needs_review())
             .map(|(row_index, r)| Issue {
                 row_index,
+                story: if r.citation_id.is_some() {
+                    r.story.clone()
+                } else {
+                    String::new()
+                },
+                context: r
+                    .citation_id
+                    .map(|id| progress::context(&result.citations[id - 1])),
                 evidence: identity::Evidence::new(result, r),
                 status: r.status.clone(),
                 raw: if r.engine_kind() == Some(AuditKind::CslCitation) {
@@ -104,6 +114,10 @@ enum Tab {
 }
 
 impl Tab {
+    fn includes(self, group: &groups::Group) -> bool {
+        self == Self::Issues || group.format == (self == Self::Format)
+    }
+
     fn grouped(self) -> bool {
         matches!(self, Self::Issues | Self::Links | Self::Format)
     }
@@ -186,9 +200,11 @@ impl Desk {
         self.word = Default::default();
         self.reference_dialog = None;
         self.reset_library_filter();
-        self.groups = groups::collect(&doc.result);
         let new = Snapshot::new(&doc.result, &doc.options);
         let same = self.source == doc.input && self.now.options == new.options;
+        let resume = (same && self.open && self.tab.grouped() && !self.full_text)
+            .then(|| self.review_order());
+        self.groups = groups::collect(&doc.result);
         self.full_text = false;
         self.reader
             .update(suspects, same && self.version == Some(doc.version));
@@ -209,17 +225,22 @@ impl Desk {
         if !same {
             self.margin = false;
         }
-        self.tab = Tab::Issues;
+        if resume.is_none() {
+            self.tab = Tab::Issues;
+            self.pending = false;
+            self.query.clear();
+        }
         self.reveal = true;
-        self.pending = false;
         self.selected = 0;
-        self.query.clear();
         self.category = None;
-        self.compare(same.then_some(old));
+        let matches = self.compare(same.then_some(old));
         self.load_progress(prefs, same);
+        if let Some(order) = resume {
+            self.resume_review(&order, &matches);
+        }
     }
 
-    fn compare(&mut self, old: Option<Snapshot>) {
+    fn compare(&mut self, old: Option<Snapshot>) -> Vec<Option<usize>> {
         self.undo.clear();
         self.return_to = None;
         self.list_key = None;
@@ -227,24 +248,36 @@ impl Desk {
         self.previous = old;
         self.unchanged = vec![false; self.now.issues.len()];
         self.resolved.clear();
-        let Some(prev) = &self.previous else { return };
+        let Some(prev) = &self.previous else {
+            return vec![];
+        };
+        let matches = progress::corresponding(&prev.issues, &self.now.issues);
+        let mut seen = vec![false; prev.issues.len()];
+        for (i, prior) in matches.iter().enumerate() {
+            if let Some(j) = *prior {
+                seen[j] = true;
+                self.unchanged[i] = true;
+                self.now.issues[i].checked = prev.issues[j].checked;
+            }
+        }
+        // 无法定位具体一处时，仅按问题数量对比，不转移标记和焦点。
         let mut by_key = HashMap::new();
         for (i, r) in prev.issues.iter().enumerate().rev() {
-            by_key.entry(r.key()).or_insert_with(Vec::new).push(i);
+            if !seen[i] {
+                by_key.entry(r.key()).or_insert_with(Vec::new).push(i);
+            }
         }
-        let mut seen = vec![false; prev.issues.len()];
-        let mut confirmed = vec![false; self.now.issues.len()];
         for (i, row) in self.now.issues.iter().enumerate() {
+            if self.unchanged[i] {
+                continue;
+            }
             if let Some(j) = by_key.get_mut(&row.key()).and_then(Vec::pop) {
                 seen[j] = true;
                 self.unchanged[i] = true;
-                confirmed[i] = prev.issues[j].checked;
             }
         }
-        for (row, done) in self.now.issues.iter_mut().zip(confirmed) {
-            row.checked = done;
-        }
         self.resolved.extend((0..seen.len()).filter(|&i| !seen[i]));
+        matches
     }
 
     fn change_summary(&self) -> Option<String> {
@@ -674,7 +707,7 @@ impl Desk {
         let mut list = Vec::new();
         if self.tab.grouped() {
             for (i, g) in self.groups.iter().enumerate() {
-                if self.tab != Tab::Issues && g.format != (self.tab == Tab::Format) {
+                if !self.tab.includes(g) {
                     continue;
                 }
                 let Some(first) = self.first_visible(g, q) else {

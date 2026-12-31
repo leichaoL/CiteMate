@@ -14,6 +14,51 @@ pub(super) struct Change {
 }
 
 impl Desk {
+    // 格式组逐处移动。候选对照组只占一行，任一可见成员都能定位到本组。
+    fn visible_points(&self) -> Vec<(usize, usize, usize)> {
+        let q = self.query.trim().to_lowercase();
+        let mut points = vec![];
+        for (group, g) in self.groups.iter().enumerate() {
+            if !self.tab.includes(g) {
+                continue;
+            }
+            for (point, &id) in g.members.iter().enumerate() {
+                if self.visible_issue(id, &q) {
+                    points.push((group, if g.format { point } else { 0 }, id));
+                }
+            }
+        }
+        points
+    }
+
+    pub(super) fn review_order(&self) -> Vec<usize> {
+        let points = self.visible_points();
+        let pivot = points
+            .iter()
+            .position(|&(g, p, _)| (g, p) == (self.selected, self.point))
+            .unwrap_or(0);
+        points[pivot..]
+            .iter()
+            .chain(points[..pivot].iter().rev())
+            .map(|p| p.2)
+            .collect()
+    }
+
+    pub(super) fn resume_review(&mut self, order: &[usize], matches: &[Option<usize>]) {
+        let points = self.visible_points();
+        let mut by_old = HashMap::new();
+        for &(group, point, i) in &points {
+            if let Some(old) = matches[i] {
+                by_old.insert(old, (group, point));
+            }
+        }
+        let focus = order.iter().find_map(|id| by_old.get(id).copied());
+        if let Some((group, point)) = focus.or_else(|| points.first().map(|&(g, p, _)| (g, p))) {
+            self.selected = group;
+            self.point = point;
+        }
+    }
+
     pub(super) fn select_tab(&mut self, tab: Tab) {
         if self.open && self.tab == tab {
             return;
