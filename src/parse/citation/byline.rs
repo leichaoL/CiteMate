@@ -337,17 +337,129 @@ fn printed_byline<'a>(lead: &'a str, short: &str, entries: &[ReferenceEntry]) ->
     Some(full)
 }
 
-// 行文和首位姓名之间常没有标点。只从明确的句法边界核对整组署名，不按年份截短姓名。
-fn in_prose<'a>(text: &'a str, after: &str, entries: &[ReferenceEntry]) -> Option<&'a str> {
+const SURNAMES: &str = concat!(
+    "王李张刘陈杨黄赵吴周徐孙马朱胡郭何林高罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余",
+    "杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦傅方白邹孟熊秦邱江尹薛闫段雷侯龙史",
+    "陶黎贺顾毛郝龚邵万钱严武戴莫孔向常温康施易乔赖文"
+);
+
+// “本文采用的方案依据甲”中，离姓名最近的完整引述词才决定起点。
+// “还可见”可引出文献，不能把“由此可见”或姓名中的“见”一并剥去。
+fn prose_start(text: &str) -> Option<&str> {
     static LEAD: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
-            r"^(?:\p{Han}*?(?:沿用|使用|采用|按照|支持|对比|包括|",
+            r"^(?:\p{Han}*(?:沿用|使用|采用|按照|支持|对比|包括|依据|根据|不同于|还可见|",
             r"(?:发现|结论|结果|观点)[与和])了?|(?:本文|本研究|我们)?在)\s*",
         ))
         .unwrap()
     });
-    let lead = LEAD.find(text)?;
-    let list = &text[lead.end()..];
+    if let Some(lead) = LEAD.find(text) {
+        return Some(&text[lead.end()..]);
+    }
+    let rest = ["本文", "本研究", "我们"]
+        .iter()
+        .find_map(|s| text.strip_prefix(s))?;
+    let skip = super::multi_char_connector_words()
+        .iter()
+        .find_map(|s| rest.strip_prefix(s))
+        .or_else(|| rest.strip_prefix("基于"))
+        .or_else(|| INTRO.find(rest).map(|m| &rest[m.end()..]))?;
+    Some(skip.strip_prefix('了').unwrap_or(skip).trim_start())
+}
+
+const COMPOUND: &[&str] = &[
+    "欧阳", "司马", "上官", "诸葛", "东方", "皇甫", "司徒", "夏侯", "公孙", "慕容", "令狐", "宇文",
+    "长孙", "尉迟", "南宫", "闻人", "司空", "端木", "西门", "钟离",
+];
+
+fn prose_prefix(lead: &str) -> bool {
+    let lead = lead.trim_end();
+    lead.chars().count() >= 2
+        && lead.chars().all(is_han)
+        && !lead.contains(['和', '与', '及'])
+        && !COMPOUND.iter().any(|s| lead.ends_with(s))
+        && (!lead.ends_with(|c| SURNAMES.contains(c))
+            || ["基于", "源于", "始于", "来自于"]
+                .iter()
+                .any(|s| lead.ends_with(s)))
+        && !lead.ends_with(['见', '如', '据'])
+}
+
+// 在第一段姓名中反查文末印出的完整名字。长名即使只在另一篇合著中出现，
+// 也不能被同年的短姓名挤掉。只定位原文，作者顺序、人数和年份由匹配器判断。
+fn printed_start<'a>(text: &'a str, entries: &[ReferenceEntry]) -> Option<&'a str> {
+    let head = text.split([',', '，', '、']).next()?.trim_end();
+    if head.chars().count() < 4 {
+        return None;
+    }
+    let first = head
+        .strip_suffix("等人")
+        .or_else(|| head.strip_suffix('等'))
+        .unwrap_or(head);
+    let (start, name) = entries
+        .iter()
+        .flat_map(|r| &r.authors)
+        .filter_map(|name| {
+            if !name.starts_with(is_han) || name.chars().count() < 2 {
+                return None;
+            }
+            let (lead, rest) = first.split_once(name)?;
+            let rest = rest.trim_start();
+            (rest.is_empty() || rest.starts_with(['和', '与', '及']) || rest.starts_with("以及"))
+                .then_some((lead.len(), name))
+        })
+        .min_by_key(|(start, _)| *start)?;
+    // “司马明月”可能只在正文出现。即便文末印有“马明月”，也要保留完整复姓。
+    let start = match text[..start].char_indices().next_back() {
+        Some((i, _)) if COMPOUND.iter().any(|s| text[i..].starts_with(s)) => i,
+        _ => start,
+    };
+    // 只从人名推断行文边界，避免把“北京市统计局”拆成“北京市”和“统计局”。
+    if !(plausible_name(name) || protected_surname(name) || name.starts_with('和')) {
+        return None;
+    }
+    // 不能把“张林远”截成“林远”，也不能越过另一位合著者。
+    (prose_prefix(&text[..start]) && strip_author_prefix_len(text) != start)
+        .then_some(&text[start..])
+}
+
+fn plausible_name(first: &str) -> bool {
+    let len = first.chars().count();
+    if COMPOUND.iter().any(|s| first.starts_with(s)) {
+        return (3..=4).contains(&len);
+    }
+    (2..=3).contains(&len)
+        && first.starts_with(|c| SURNAMES.contains(c))
+        && !first.ends_with('法')
+        && !first.ends_with("标准")
+        && !matches!(first, "文本" | "方言")
+}
+
+// 首位未在文末出现，只在后两人确有合著时保留疑似的完整名单，避免误连短名单。
+fn unlisted_team<'a>(text: &'a str, entries: &[ReferenceEntry]) -> Option<&'a str> {
+    let (head, rest) = text.split_once([',', '，', '、'])?;
+    let head = head.trim_end();
+    let start = head
+        .char_indices()
+        .rev()
+        .skip(1)
+        .take(3)
+        .filter_map(|(i, _)| plausible_name(&head[i..]).then_some(i))
+        .min()?;
+    if !prose_prefix(&head[..start])
+        || entries
+            .iter()
+            .any(|r| r.authors.iter().any(|n| n == &head[start..]))
+    {
+        return None;
+    }
+    let tail = super::narrative_names(rest.trim_start(), true, entries);
+    (tail.authors.len() >= 2 && known(&tail.authors, entries)).then_some(&text[start..])
+}
+
+fn in_prose<'a>(text: &'a str, after: &str, entries: &[ReferenceEntry]) -> Option<&'a str> {
+    let located = prose_start(text).or_else(|| printed_start(text, entries));
+    let list = located.or_else(|| unlisted_team(text, entries))?;
     if !list.starts_with(is_han) || listed_first(text, entries) {
         return None;
     }
@@ -357,7 +469,9 @@ fn in_prose<'a>(text: &'a str, after: &str, entries: &[ReferenceEntry]) -> Optio
     }
     // “沿用甲，乙和丙（年份）提出的方法”即使缺合著，也不能把后两人判成已匹配。
     // “按照规定，乙和丙（年份）公布了数据”则仍按分句处理。
-    let predicate = lead.as_str().trim_end().trim_end_matches('了');
+    let predicate = text[..text.len() - list.len()]
+        .trim_end()
+        .trim_end_matches('了');
     let after = after.trim_start();
     let continues = if predicate.ends_with('在') {
         after.starts_with("的基础上")
@@ -368,6 +482,12 @@ fn in_prose<'a>(text: &'a str, after: &str, entries: &[ReferenceEntry]) -> Optio
     } else {
         after.starts_with('的') || after.starts_with("提出的") || after.starts_with("提供的")
     };
+    if located.is_none() && !continues {
+        return None;
+    }
+    if !list.contains([',', '，']) {
+        return (name_group(list) && !field_list(&names.authors, entries)).then_some(list);
+    }
     let [first, _, _, ..] = names.authors.as_slice() else {
         return None;
     };
@@ -379,16 +499,10 @@ fn in_prose<'a>(text: &'a str, after: &str, entries: &[ReferenceEntry]) -> Optio
     if list
         .split_once([',', '，'])
         .is_some_and(|(head, _)| head.trim() == first)
+        && !plausible_name(first)
+        && !entries.iter().any(|r| r.authors.contains(first))
     {
-        const SURNAMES: &str = concat!(
-            "王李张刘陈杨黄赵吴周徐孙马朱胡郭何林高罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余",
-            "杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦傅方白邹孟熊秦邱江尹薛闫段雷侯龙史",
-            "陶黎贺顾毛郝龚邵万钱严武戴莫孔向常温康施易乔赖文"
-        );
-        let familiar = first.chars().count() <= 3 && first.starts_with(|c| SURNAMES.contains(c));
-        if !familiar && !entries.iter().any(|r| r.authors.contains(first)) {
-            return None;
-        }
+        return None;
     }
     Some(list)
 }

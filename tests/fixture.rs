@@ -14,6 +14,8 @@ mod boundaries;
 mod byline_matrix;
 #[path = "fixture/chinese_lists.rs"]
 mod chinese_lists;
+#[path = "fixture/chinese_prose.rs"]
+mod chinese_prose;
 #[path = "fixture/classification.rs"]
 mod classification;
 #[path = "fixture/comment_evidence.rs"]

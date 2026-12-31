@@ -102,7 +102,9 @@ pub(in crate::parse) fn scan<'a>(
             let raw = &p.text[span.clone()];
             let key = year_key(raw);
             let entries = by_year.get(key.as_str()).map_or(&[][..], Vec::as_slice);
-            let positions = spans.iter().copied();
+            // 上一处带页码的疑点也能确定相邻引文的分界，如“赵西（2019：3）和张宁（2020，4）”。
+            let previous = result[first..].last().map(|h: &MissingCitation| h.span);
+            let positions = spans.iter().copied().chain(previous);
             let hint = if let Some((_, Some(hit))) = marked_year {
                 Some(report(p.block_index, &hit, entries))
             } else {
@@ -266,9 +268,10 @@ pub(super) fn locate(
     }
     let hit = BEFORE.captures(clause)?;
     let name = hit.name("name").unwrap();
-    let after = text[year.end..]
-        .trim_start()
-        .trim_start_matches([')', '）', ']', '］', '】', '〕']);
+    let pages = crate::parse::regexes::page_suffix(&text[year.end..]);
+    let mut end = year.end + pages.as_ref().map_or(0, |p| p.len);
+    let rest = text[end..].trim_start();
+    let after = rest.trim_start_matches([')', '）', ']', '］', '】', '〕']);
     let (mut raw, mut literal) = byline::complete(clause, name, after, references);
     // 普通查漏只回看一个英文姓；文末确有全称时，保留完整的机构署名。
     let lead = &clause[..name.end()];
@@ -284,10 +287,7 @@ pub(super) fn locate(
     let mut start = prefix.len() - clause.len() + name.end() - raw.len();
     let opener = hit.name("open").map(|m| m.as_str().chars().next().unwrap());
     let open = opener.is_some();
-    let pages = crate::parse::regexes::page_suffix(&text[year.end..]);
     let bare = pages.as_ref().is_some_and(|p| p.bare);
-    let mut end = year.end + pages.as_ref().map_or(0, |p| p.len);
-    let rest = text[end..].trim_start();
     let enclosing = text[..start].trim_end().chars().next_back();
     let enclosed = if let (
         Some(left @ ('[' | '［' | '【' | '〔')),
@@ -352,30 +352,19 @@ pub(super) fn locate(
         let first = names.authors.first()?;
         let han = first.chars().all(is_han);
         let raw_start = start;
-        // 先保留文末印出的全名，缺少全名时再从行文末尾找同年姓名。
-        let key = if literal {
-            first
-        } else if han && references.iter().any(|r| r.authors.first() == Some(first)) {
-            start += raw.find(first)?;
-            first
-        } else if han {
-            let author = entries
-                .iter()
-                .filter_map(|r| r.authors.first())
-                .filter(|n| first.ends_with(n.as_str()))
-                .max_by_key(|n| n.len())
-                .unwrap_or(first);
-            start += raw.find(author)?;
-            author
-        } else {
-            start += strip_author_prefix_len(raw);
-            first
-        };
+        // 正文和查漏共用姓名边界，不能再按年份把长姓名截成短名。
+        if !literal {
+            start += if han {
+                raw.find(first)?
+            } else {
+                strip_author_prefix_len(raw)
+            };
+        }
         candidate_ids.extend(
             entries
                 .iter()
                 .filter(|r| {
-                    r.authors.first() == Some(key)
+                    r.authors.first() == Some(first)
                         || !organizations.is_empty()
                             && crate::parse::organization_at_end(raw, r) == Some(raw)
                 })
@@ -399,7 +388,7 @@ pub(super) fn locate(
             }
         }
         if candidate_ids.is_empty() && !etal {
-            let key = if name == raw { key.as_str() } else { name };
+            let key = if name == raw { first.as_str() } else { name };
             let explicit = open || enclosed || pages.is_some() || !hit["sep"].trim().is_empty();
             let named = literal
                 && references
