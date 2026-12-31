@@ -2,14 +2,14 @@
 
 引文助手核对 Word 正文引文和文末参考文献，找出漏列、未引用或对应不明的条目。支持作者—年份制和数字编号制。选中一条问题，就能对照原句和候选文献。
 
-**版本 0.22.8** · Windows x64 · [使用手册](docs/guide.md) · [命令行](docs/guide.md#命令行用法) · [版本日志](CHANGELOG.md) · [从源码构建](#开发)
+**版本 0.22.9** · Windows x64 · [使用手册](docs/guide.md) · [命令行](docs/guide.md#命令行用法) · [版本日志](CHANGELOG.md) · [从源码构建](#开发)
 
 ## 第一次核查
 
-1. 把 `CiteMate-0.22.8-windows-x64.zip` 解压到可写的文件夹，双击 `引文助手.exe`。
+1. 把 `CiteMate-0.22.9-windows-x64.zip` 解压到可写的文件夹，双击 `引文助手.exe`。
 2. 拖入 `.docx` 文稿，点「开始核查」。默认核对引文和文献，也会提示两种引文格式混用的地方。
 3. 在「问题清单」里核对原句和文末条目。在 Word 中改好并保存，回到引文助手按 **F5** 复查。
-4. 按 **Ctrl+S** 可导出高亮 Word 副本或 CSV 明细。要在副本中添加 Word 批注，请用[命令行](docs/guide.md#导出-csv-和-word-副本)。
+4. 按 **Ctrl+S** [导出高亮 Word 副本或 CSV 明细](docs/guide.md#导出核查结果)。在导出窗口可勾选「添加问题批注」或「仅高亮问题引文」。
 
 核查和导出不会改动原稿。[替换文献写法](docs/guide.md#确认并替换建议)需要另行确认，默认写入修订副本。
 
@@ -67,11 +67,11 @@ cargo clippy --locked --all-targets -- -D warnings
 
 向 `main` 推送代码、向该分支提交拉取请求或手动运行 [Windows 工作流](.github/workflows/windows.yml)，都会触发构建、测试和打包检查。缺少微软雅黑时，工作流跳过界面布局测试。只有推送版本标签才会发布。
 
-1. 同步更新 `Cargo.toml`、`Cargo.lock`、本页版本号和[版本日志](CHANGELOG.md)。日志首项用 `## 0.22.8` 这样的标题，正文将作为 Release 说明。
+1. 同步更新 `Cargo.toml`、`Cargo.lock`、本页版本号和[版本日志](CHANGELOG.md)。日志首项用 `## 0.22.9` 这样的标题，正文将作为 Release 说明。
 2. 暂存改动，用 Python 3.11 或更新版本运行 `python scripts/release.py`。公开前另行检查提交历史、作者邮箱、文稿片段、图片和新增资源。分享源码时用 `git archive` 导出已检查的提交。
-3. 将提交合入 `main`，再推送对应的版本标签，例如 `v0.22.8`。验证通过后，工作流自动发布便携 ZIP 和 `SHA256SUMS`。建议限制 `main` 分支和 `v*` 标签的写入权限。
+3. 将提交合入 `main`，再推送对应的版本标签，例如 `v0.22.9`。验证通过后，工作流自动发布便携 ZIP 和 `SHA256SUMS`。建议限制 `main` 分支和 `v*` 标签的写入权限。
 
-下载后可用 `Get-FileHash -Algorithm SHA256 .\CiteMate-0.22.8-windows-x64.zip` 与 `SHA256SUMS` 核对。
+下载后可用 `Get-FileHash -Algorithm SHA256 .\CiteMate-0.22.9-windows-x64.zip` 与 `SHA256SUMS` 核对。
 
 本机打包需要干净的 Git 工作树。完成发布构建和校验后运行 `python scripts/release.py --pack`，输出到新建的 `target/distribution/`。再次打包前先移走上次的输出。ZIP 只含 `引文助手.exe` 和 `LICENSE`。
 
