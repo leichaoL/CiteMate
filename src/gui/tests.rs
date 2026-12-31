@@ -1849,9 +1849,13 @@ fn help_is_visible_on_both_pages_and_keeps_review_keys_in_the_dialog() {
             "Ctrl+O",
             "Ctrl+Enter",
             "F5",
+            "保存 Word 文稿后复查，点「查看变化」对比",
+            "Ctrl+S",
+            "打开导出窗口，选择 Word 副本或 CSV 明细",
             "Ctrl+F",
             "↑  /  ↓",
             "空格",
+            "标为已复核并继续，匹配结果不变",
             "Ctrl+Z",
             "Esc",
         ] {

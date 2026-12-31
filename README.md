@@ -2,18 +2,22 @@
 
 引文助手核对 Word 正文引文和文末参考文献，找出漏列、未引用或对应不明的条目。支持作者—年份制和数字编号制。选中一条问题，就能对照原句和候选文献。
 
-**版本 0.22.10** · Windows x64 · [使用手册](docs/guide.md) · [命令行](docs/guide.md#命令行用法) · [版本日志](CHANGELOG.md) · [从源码构建](#开发)
+**版本 0.22.11** · Windows x64 · [图文手册](docs/guide.md) · [命令行](docs/guide.md#命令行用法) · [版本日志](CHANGELOG.md) · [从源码构建](#开发)
+
+![问题清单选中了「年份不同」。下方显示正文和候选文献，差异年份分别为 2019 和 2020。](assets/guide/review.png)
+
+图中正文写的是「林远，2019」，文末只有一条林远 2020 年的文献。选中「年份不同」，就能对照原句和候选条目。核实出处后再改稿。
 
 ## 第一次核查
 
-1. 把 `CiteMate-0.22.10-windows-x64.zip` 解压到可写的文件夹，双击 `引文助手.exe`。
-2. 拖入 `.docx` 文稿，点「开始核查」。默认核对引文和文献，也会提示两种引文格式混用的地方。
-3. 在「问题清单」里核对原句和文末条目。在 Word 中改好并保存，回到引文助手按 **F5** 复查。
-4. 按 **Ctrl+S** [导出高亮 Word 副本或 CSV 明细](docs/guide.md#导出核查结果)。在导出窗口可勾选「添加问题批注」或「仅高亮问题引文」。
+1. 将 `CiteMate-0.22.11-windows-x64.zip` 解压到可写的文件夹，双击 `引文助手.exe`。
+2. 拖入 `.docx` 文稿，点「开始核查」。只核对引文和文献时，保留默认选项即可。
+3. 选中问题，在 Word 中改好并保存。回到引文助手按 **F5**，点「查看变化」核实修改结果。
+4. 按 **Ctrl+S** [导出副本或 CSV 明细](docs/guide.md#导出核查结果)。想在 Word 里逐条看原因，勾选「添加问题批注」。
 
 核查和导出不会改动原稿。[替换文献写法](docs/guide.md#确认并替换建议)需要另行确认，默认写入修订副本。
 
-想先试用，可以把[练习文本](tests/fixture/author-review.txt)粘贴到空白 Word 文档，跟着手册[练习两次复查](docs/guide.md#练习两次复查)。
+想试一遍图中的例子，可以用[练习文本](tests/fixture/author-review.txt)跟着手册[做两次复查](docs/guide.md#练习两次复查)。在程序里按 **F1** 可查看操作提示和快捷键。
 
 ## 运行环境
 
@@ -67,11 +71,11 @@ cargo clippy --locked --all-targets -- -D warnings
 
 向 `main` 推送代码、向该分支提交拉取请求或手动运行 [Windows 工作流](.github/workflows/windows.yml)，都会触发构建、测试和打包检查。只有推送版本标签才会发布。
 
-1. 同步更新 `Cargo.toml`、`Cargo.lock`、本页版本号和[版本日志](CHANGELOG.md)。日志首项用 `## 0.22.10` 这样的标题，正文将作为 Release 说明。
+1. 同步更新 `Cargo.toml`、`Cargo.lock`、本页版本号和[版本日志](CHANGELOG.md)。日志首项用 `## 0.22.11` 这样的标题，正文将作为 Release 说明。
 2. 暂存改动，用 Python 3.11 或更新版本运行 `python scripts/release.py`。公开前另行检查提交历史、作者邮箱、文稿片段、图片和新增资源。分享源码时用 `git archive` 导出已检查的提交。
-3. 将提交合入 `main`，再推送对应的版本标签，例如 `v0.22.10`。验证通过后，工作流自动发布便携 ZIP 和 `SHA256SUMS`。建议限制 `main` 分支和 `v*` 标签的写入权限。
+3. 将提交合入 `main`，再推送对应的版本标签，例如 `v0.22.11`。验证通过后，工作流自动发布便携 ZIP 和 `SHA256SUMS`。建议限制 `main` 分支和 `v*` 标签的写入权限。
 
-下载后可用 `Get-FileHash -Algorithm SHA256 .\CiteMate-0.22.10-windows-x64.zip` 与 `SHA256SUMS` 核对。
+下载后可用 `Get-FileHash -Algorithm SHA256 .\CiteMate-0.22.11-windows-x64.zip` 与 `SHA256SUMS` 核对。
 
 本机打包需要干净的 Git 工作树。完成发布构建和校验后运行 `python scripts/release.py --pack`，输出到新建的 `target/distribution/`。再次打包前先移走上次的输出。ZIP 只含 `引文助手.exe` 和 `LICENSE`。
 
