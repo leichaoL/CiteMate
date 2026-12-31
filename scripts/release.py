@@ -10,7 +10,7 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC_DOCS = {"guide.md", "csl-publishing.md"}
+PUBLIC_DOCS = {"csl-publishing.md"}
 PUBLIC_SCRIPTS = {
     "build-release.ps1", "publish-release.ps1", "release.py", "collect-licenses.py",
     "bundle-csl.py", "sync-csl.ps1", "verify-csl.ps1", "verify-journals.py",
