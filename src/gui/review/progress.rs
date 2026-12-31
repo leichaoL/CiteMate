@@ -1,6 +1,7 @@
 //! 按文稿和核查选项保存复核标记。磁盘只保留摘要，不保存路径、报告或原文。
 use super::{Desk, Issue, Snapshot};
 use anyhow::{ensure, Context, Result};
+use eframe::egui;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -92,6 +93,36 @@ impl Store {
 }
 
 impl Desk {
+    pub(in crate::gui) fn reset_progress_menu(&mut self, ui: &mut egui::Ui) {
+        use crate::gui::widgets;
+        let checked: Vec<_> = self
+            .now
+            .issues
+            .iter()
+            .enumerate()
+            .filter_map(|(i, row)| row.checked.then_some(i))
+            .collect();
+        if checked.is_empty() {
+            return;
+        }
+        widgets::submenu(ui, "重置复核进度", |ui| {
+            ui.label(format!(
+                "将本稿当前核查选项下的 {} 条已复核问题全部改为待复核，包括筛选隐藏的条目。",
+                checked.len()
+            ));
+            ui.small("保留纠错记忆和其他文稿的进度。");
+            ui.horizontal(|ui| {
+                if ui.add(widgets::button("取消")).clicked() {
+                    ui.close();
+                }
+                if ui.add(widgets::button("确认重置")).clicked() {
+                    self.toggle(&checked);
+                    ui.close();
+                }
+            });
+        });
+    }
+
     pub(super) fn load_progress(&mut self, prefs: Option<&Path>, same: bool) {
         if !same {
             self.progress = None;

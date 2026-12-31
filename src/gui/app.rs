@@ -211,6 +211,11 @@ impl ReferenceCheckerApp {
                         review.suspects,
                         self.preference_path.as_deref(),
                     );
+                    if self.preference_path.is_none() && self.preference_error.is_some() {
+                        self.desk.progress_error = Some(
+                            "无法使用 CitMateData 目录，本次复核标记只在当前窗口保留。".into(),
+                        );
+                    }
                     self.desk
                         .reader
                         .finish(review.corrections, &document.result);

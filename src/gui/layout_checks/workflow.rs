@@ -691,6 +691,78 @@ fn each_f5_compares_the_practice_copy_with_the_previous_save() {
 }
 
 #[test]
+fn review_progress_reset_includes_hidden_marks_and_can_be_undone() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = exercise_manuscript(EXERCISE);
+    let prefs = folder.path().join("preferences.json");
+    let open = || {
+        let mut w = Window::setup(egui::vec2(920., 700.), Theme::Dark, 18);
+        w.app.preference_path = Some(prefs.clone());
+        w.frame(vec![]);
+        w.drop_manuscript(&path);
+        w.click("开始核查");
+        w
+    };
+    let mut w = open();
+    let version = crate::job::version(&path).unwrap();
+    let stats = w.checked_document().result.stats().matched;
+    w.key(Modifiers::CTRL, Key::F);
+    w.frame(vec![Event::Text("林远".into())]);
+    w.click("整组标为已复核");
+    let progress = folder.path().join("review-progress.json");
+    let saved = fs::read(&progress).unwrap();
+    w.click("只看待复核");
+    w.click("更多");
+    w.click("重置复核进度");
+    w.click("取消");
+    assert_eq!(fs::read(&progress).unwrap(), saved);
+    w.click("更多");
+    w.click("重置复核进度");
+    w.click("确认重置");
+    assert_eq!(fs::read(&progress).unwrap(), b"{}");
+    w.label("整组标为已复核");
+    assert_eq!(stats, w.checked_document().result.stats().matched);
+    w.key(Modifiers::CTRL, Key::Z);
+    assert_eq!(fs::read(&progress).unwrap(), saved);
+    assert_eq!(crate::job::version(&path).unwrap(), version);
+}
+
+#[test]
+fn review_progress_unavailable_directory_shows_a_result_warning() {
+    let mut w = Window::setup(egui::vec2(1080., 840.), Theme::Light, 16);
+    w.app
+        .load_portable_settings(Err(std::io::Error::other("无法创建便携目录")));
+    w.frame(vec![]);
+    w.drop_manuscript(&exercise_manuscript(EXERCISE));
+    w.click("开始核查");
+    w.checked_document();
+    w.label("复核进度未保存");
+}
+
+#[test]
+fn review_progress_works_when_preferences_are_damaged() {
+    let folder = tempfile::tempdir().unwrap();
+    let prefs = folder.path().join("preferences.json");
+    fs::write(&prefs, b"broken").unwrap();
+    let path = exercise_manuscript(EXERCISE);
+    let open = || {
+        let mut w = Window::setup(egui::vec2(1080., 840.), Theme::Light, 16);
+        w.app.load_portable_settings(Ok(folder.path().to_owned()));
+        assert!(w.app.preference_error.is_some());
+        w.frame(vec![]);
+        w.drop_manuscript(&path);
+        w.click("开始核查");
+        w.key(Modifiers::CTRL, Key::F);
+        w.frame(vec![Event::Text("林远".into())]);
+        w
+    };
+    open().click("整组标为已复核");
+    assert!(folder.path().join("review-progress.json").is_file());
+    open().label("取消复核标记");
+    assert_eq!(fs::read(&prefs).unwrap(), b"broken");
+}
+
+#[test]
 fn review_progress_survives_reopening_only_for_the_same_manuscript() {
     let dir = tempfile::tempdir().unwrap();
     let prefs = dir.path().join("preferences.json");

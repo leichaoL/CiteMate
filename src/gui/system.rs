@@ -186,6 +186,9 @@ impl ReferenceCheckerApp {
                     }
                 });
                 self.desk.word.selection(ui);
+                if !busy {
+                    self.desk.reset_progress_menu(ui);
+                }
                 ui.separator();
             } else if self.session.path.is_empty() && !self.checking() {
                 if ui.add(widgets::button("期刊格式…")).clicked() {

@@ -67,8 +67,15 @@ impl ReferenceCheckerApp {
         let load = || -> anyhow::Result<()> {
             let dir = dir.context("无法使用程序旁的 CitMateData 目录")?;
             fs::create_dir_all(&dir).context("请将程序放在可创建 CitMateData 目录的位置")?;
-            self.load_preferences(&dir)
-                .context("无法读取 CitMateData/preferences.json，已暂停保存偏好")?;
+            // 偏好损坏时仅保护该文件，纠错和复核进度仍可独立读写。
+            let path = dir.join("preferences.json");
+            self.correction_store.load(&path);
+            self.preference_path = Some(path.clone());
+            self.preference_writes_paused = true;
+            self.load_preferences(&path).context(
+                "无法读取 CitMateData/preferences.json，已暂停保存偏好。复核进度单独保存",
+            )?;
+            self.preference_writes_paused = false;
             // 先加载已有设置。只读介质仍可核查，启动时即提示无法保存。
             tempfile::NamedTempFile::new_in(&dir)
                 .context("请将程序和 CitMateData 一起移至可写文件夹")?;
@@ -80,13 +87,10 @@ impl ReferenceCheckerApp {
         }
     }
 
-    fn load_preferences(&mut self, dir: &Path) -> anyhow::Result<()> {
-        let path = dir.join("preferences.json");
-        self.correction_store.load(&path);
+    fn load_preferences(&mut self, path: &Path) -> anyhow::Result<()> {
         if path.try_exists()? {
-            self.apply_preferences(serde_json::from_slice(&fs::read(&path)?)?)?;
+            self.apply_preferences(serde_json::from_slice(&fs::read(path)?)?)?;
         }
-        self.preference_path = Some(path);
         Ok(())
     }
 
@@ -167,6 +171,9 @@ impl ReferenceCheckerApp {
     }
 
     pub(super) fn save_preferences(&mut self) {
+        if self.preference_writes_paused {
+            return;
+        }
         let Some(path) = &self.preference_path else {
             return;
         };
