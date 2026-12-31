@@ -1,4 +1,4 @@
-"""核对 Git 暂存快照，按白名单在本机生成 Windows 便携包。"""
+"""核对 Git 暂存快照，生成 Windows x64 单文件发行版和发布说明。"""
 import argparse
 import hashlib
 import io
@@ -79,24 +79,27 @@ def inspect_source(tag):
 def package(version, notes, license_text):
     exe = (ROOT / "target/release/citemate.exe").read_bytes()
     check_bytes(exe)
+    pe = int.from_bytes(exe[60:64], "little")
+    if (exe[:2] != b"MZ" or exe[pe:pe+6] != b"PE\0\0\x64\x86"
+            or exe[pe+24:pe+26] != b"\x0b\x02"):
+        raise SystemExit("发布文件必须是 Windows x64 的 PE32+ 程序。")
     if license_text not in exe or b"Common Public Attribution License" not in exe:
         raise SystemExit("程序缺少内嵌许可。")
+    if re.search(r"^SHA-256 ", notes, re.M):
+        raise SystemExit("SHA-256 由发布脚本写入，请从版本日志中移除。")
     dest = ROOT / "target/distribution"
     dest.mkdir()
-    path = dest / f"CiteMate-{version}-windows-x64.zip"
-    with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_DEFLATED) as z:
-        z.writestr("引文助手.exe", exe)
-        z.writestr("LICENSE", license_text)
+    path = dest / "CiteMate-x64.exe"
+    path.write_bytes(exe)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    (dest / "SHA256SUMS").write_text(f"{digest}  {path.name}\n", encoding="ascii", newline="\n")
-    (dest / "notes.md").write_text(notes + "\n", encoding="utf-8", newline="\n")
-    print(path.name, digest)
+    (dest / "notes.md").write_text(f"{notes}\n\nSHA-256 `{digest}`\n", encoding="utf-8", newline="\n")
+    print(path.name, version, digest)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", help="核对待发布的标签")
-    parser.add_argument("--pack", action="store_true", help="从已验证的发布程序生成便携包")
+    parser.add_argument("--pack", action="store_true", help="暂存已验证的 x64 程序并生成发布说明")
     args = parser.parse_args()
     metadata = inspect_source(args.tag)
     print("已核对源码和版本", metadata[0])
