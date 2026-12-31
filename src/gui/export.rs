@@ -9,6 +9,8 @@ pub(super) struct Panel {
     open: bool,
     folder: Option<PathBuf>,
     word: bool,
+    comments: bool,
+    issues_only: bool,
     csv: bool,
     worker: Option<Receiver<Vec<Receipt>>>,
     saved: Vec<String>,
@@ -60,6 +62,10 @@ impl Panel {
         csv: Option<PathBuf>,
     ) {
         let (tx, rx) = mpsc::channel();
+        let review = citemate::ReviewOptions {
+            issues_only: self.issues_only,
+            ..self.comments.into()
+        };
         self.errors.clear();
         self.worker = Some(rx);
         std::thread::spawn(move || {
@@ -69,13 +75,20 @@ impl Panel {
                     path,
                     overwrite: false,
                 };
-                let result = doc.highlight(&dest, palette, Default::default()).map(|s| {
-                    format!(
+                let result = doc.highlight(&dest, palette, review).map(|s| {
+                    let mut receipt = format!(
                         "{}　已高亮 {} 处，跳过 {} 处",
                         s.output_path.display(),
                         s.highlighted,
                         s.skipped
-                    )
+                    );
+                    if review.comments != citemate::CommentScope::Off {
+                        receipt.push_str(&format!(
+                            "　新增批注 {} 处，批注跳过 {} 处",
+                            s.comments, s.comments_skipped
+                        ));
+                    }
+                    receipt
                 });
                 results.push(Receipt { word: true, result });
             }
@@ -166,8 +179,23 @@ impl ReferenceCheckerApp {
             ui.separator();
             if !done {
                 ui.add_enabled_ui(!running, |ui| {
-                    widgets::checkbox(ui, &mut panel.word, "高亮 Word 副本");
-                    widgets::checkbox(ui, &mut panel.csv, "CSV 明细");
+                    ui.horizontal(|ui| {
+                        widgets::checkbox(ui, &mut panel.word, "高亮 Word 副本");
+                        widgets::checkbox(ui, &mut panel.csv, "CSV 明细");
+                    });
+                    ui.add_enabled_ui(panel.word, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label("Word 选项");
+                            widgets::checkbox(ui, &mut panel.comments, "添加问题批注")
+                                .on_hover_text(
+                                    "给正文引文和文末条目的问题添加批注。脚注和尾注只高亮。",
+                                );
+                            widgets::checkbox(ui, &mut panel.issues_only, "仅高亮问题引文")
+                                .on_hover_text(
+                                    "略过已匹配且格式正确的引文。文末未引用条目仍标红。",
+                                );
+                        });
+                    });
                     let folder = panel
                         .folder
                         .get_or_insert_with(|| doc.input.parent().unwrap().to_owned());
@@ -184,7 +212,7 @@ impl ReferenceCheckerApp {
                     });
                     ui.colored_label(
                         p.text_dim,
-                        "导出全部核查结果，不受筛选和人工标记影响。只写新文件。",
+                        "按本次核查结果导出，不受筛选和复核标记影响。只写新文件。",
                     );
                 });
             }

@@ -3,6 +3,7 @@ mod corrections;
 mod current_issue;
 mod reader_tables;
 mod suspects;
+mod word_export;
 use super::return_path::{counter, review_window};
 use super::*;
 use std::fs;

@@ -497,6 +497,8 @@ fn review_and_dialogs_use_shared_control_metrics() {
         w.click("导出…");
         w.frame(vec![]);
         w.control(CheckBox, "高亮 Word 副本");
+        w.control(CheckBox, "添加问题批注");
+        w.control(CheckBox, "仅高亮问题引文");
         w.control(CheckBox, "CSV 明细");
         w.pill(Button, "更换目录…");
         w.pill(Button, "导出");
