@@ -139,8 +139,23 @@ pub(in crate::parse) fn after_see<'a>(
     })
 }
 
+static INTRO: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"^(?:本文|本研究|我们|同时|还可)?(?:参考(?:文献)?|借鉴|引用|依据|来源于|另据|尤其是)了?\s*",
+    )
+    .unwrap()
+});
+
 // “最后林远”既可能是行文，也可能是完整署名。先查完整姓名，不凭年份截短。
 pub(super) fn introduced<'a>(text: &'a str, entries: &[ReferenceEntry]) -> Option<&'a str> {
+    if protected_surname(text) && listed_first(text, entries) {
+        return Some(text);
+    }
+    if let Some(name) = text.strip_prefix("例如").map(str::trim_start) {
+        if protected_surname(name) && listed_first(name, entries) {
+            return Some(name);
+        }
+    }
     // 括号内外都只取一次引述语。“详见见周宁”中的第二个“见”属于署名。
     if let Some(first) = after_see(text, entries) {
         if first == text || protected_surname(first) {
@@ -164,12 +179,6 @@ pub(super) fn introduced<'a>(text: &'a str, entries: &[ReferenceEntry]) -> Optio
         return Some(named);
     }
     // 只有文末确有同序名单才把行文逗号看作姓名分隔符。这里不使用年份。
-    static INTRO: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(
-            r"^(?:本文|本研究|我们|同时|还可)?(?:参考(?:文献)?|借鉴|引用|依据|来源于|另据)了?\s*",
-        )
-        .unwrap()
-    });
     if text.contains([',', '，']) {
         if let Some(prefix) = INTRO.find(text) {
             if listed_first(text, entries) {
@@ -178,6 +187,11 @@ pub(super) fn introduced<'a>(text: &'a str, entries: &[ReferenceEntry]) -> Optio
             let rest = &text[prefix.end()..];
             let names = super::narrative_names(rest, true, entries);
             return (names.authors.len() >= 2 && known(&names.authors, entries)).then_some(rest);
+        }
+    }
+    if let Some((_, name)) = text.rsplit_once("采用") {
+        if name_group(name) && listed_first(name, entries) && !listed_first(text, entries) {
+            return Some(name);
         }
     }
     let lead = text
@@ -201,7 +215,56 @@ pub(super) fn introduced<'a>(text: &'a str, entries: &[ReferenceEntry]) -> Optio
 }
 
 fn protected_surname(text: &str) -> bool {
-    text.starts_with(['见', '据']) && text.chars().take_while(|&c| is_han(c)).count() >= 2
+    text.starts_with(['见', '据', '如']) && text.chars().take_while(|&c| is_han(c)).count() >= 2
+}
+
+// 仅当原文直接从姓名开始，首字才有两种读法。“详见见天泉”已明确引出了全名。
+pub(super) fn alternative_first(text: &str, authors: &[String], before: &str) -> Option<String> {
+    let [first] = authors else { return None };
+    let short = text.strip_prefix(['见', '如', '据'])?;
+    (first == text && name_group(short) && !explicit_intro(before)).then(|| short.to_owned())
+}
+
+fn explicit_intro(before: &str) -> bool {
+    ["详见", "参见", "另见", "又见", "例如"]
+        .iter()
+        .any(|s| before.trim_end().ends_with(s))
+}
+
+// 只在紧邻年份的一对姓名间接受异形连接符，保留原文切片作定位。
+pub(super) fn unusual_pair(text: &str) -> Option<(&str, &str)> {
+    static PAIR: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"^(\p{Han}{2,6})\s*(?:[/／|｜]|、\s*(?:和|与|及))\s*",
+            r"((?:以及|和|与|及)?\s*(?:\p{Han}{2,6}|\p{Lu}[\p{Latin}’'-]+))$",
+        ))
+        .unwrap()
+    });
+    if !text.contains(['/', '／', '|', '｜', '、']) {
+        return None;
+    }
+    let (_, [first, last]) = PAIR.captures(text)?.extract();
+    Some((first, last))
+}
+
+// 先保留“和小雨”等完整姓名，再尝试去掉第二位作者前多写的连接词。
+pub(super) fn listed_pair(
+    first: &str,
+    last: &str,
+    entries: &[ReferenceEntry],
+) -> Option<Vec<String>> {
+    let mut names = vec![normalize_surname(first), normalize_surname(last)];
+    if known(&names, entries) {
+        return Some(names);
+    }
+    let following = super::groups::following(last);
+    if following != last {
+        names[1] = normalize_surname(following);
+        if known(&names, entries) {
+            return Some(names);
+        }
+    }
+    None
 }
 
 // 文末逐词印出的长署名优先于末词。英文 do 也可能是助动词，只在明确起点回看。
@@ -337,16 +400,35 @@ pub(in crate::parse) fn complete<'a>(
 ) -> (&'a str, bool) {
     let mut before = clause[..name.start()].trim_end();
     let mut best = super::after_label(&clause[..name.start()], name.as_str());
+    let phrase = clause[..name.end()]
+        .rsplit([',', '，', ':', '：'])
+        .next()
+        .unwrap()
+        .trim_start();
+    if let Some((first, last)) = unusual_pair(phrase) {
+        // “褚妍／见天泉”的完整署名优先于把“见”当作引述语。
+        if listed_pair(first, last, entries).is_some() {
+            return (phrase, true);
+        }
+        let skip = INTRO
+            .find(first)
+            .map_or_else(|| strip_author_prefix_len(first), |p| p.end());
+        if skip > 0 && listed_pair(&first[skip..], last, entries).is_some() {
+            return (&phrase[skip..], true);
+        }
+        // “图表/数据见周宁”里的斜线属于行文，保留后面的引述语。
+        if protected_surname(last)
+            || introduced(last, entries).is_none() && strip_author_prefix_len(last) == 0
+        {
+            return (phrase, false);
+        }
+    }
     if let Some(full) = printed_byline(&clause[..name.end()], best, entries) {
         best = full;
     }
     if best.starts_with(is_han) {
         best = after_subject(best, entries);
-        if protected_surname(best)
-            && ["详见", "参见", "另见", "又见"]
-                .iter()
-                .any(|s| before.ends_with(s))
-        {
+        if protected_surname(best) && explicit_intro(before) {
             return (best, true);
         }
     }

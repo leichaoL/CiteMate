@@ -1225,6 +1225,7 @@ mod tests {
             kind: "括号式".to_owned(),
             source_format: crate::CitationFormat::AuthorYear,
             initials: Vec::new(),
+            alternative_first: None,
             authors: vec!["张三".to_owned()],
             year: Some("2020".to_owned()),
             et_al: false,

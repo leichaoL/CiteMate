@@ -3,6 +3,130 @@ use super::author_lists::check;
 use citemate::CitationStatus::{Ambiguous, Matched, Missing};
 
 #[test]
+fn nonstandard_joiners_cannot_turn_coauthors_into_a_solo_citation() {
+    for (last, pair, solo) in [
+        (
+            "Riley",
+            "褚妍、Riley，2019，《合著》。",
+            "Riley, L. (2019). Canals.",
+        ),
+        (
+            "姚夏",
+            "褚妍、姚夏，2019，《合著》。",
+            "姚夏，2019，《独著》。",
+        ),
+    ] {
+        for join in ["／", " / ", "|", " ｜以及 ", "、和", "和| "] {
+            let text = format!("褚妍{join}{last}（２０１９）");
+            let r = check(&[&text], &[pair, solo]);
+            assert_eq!(r.citations.len(), 1, "{text}");
+            let c = &r.citations[0];
+            assert_eq!(c.matched_reference_ids, [1], "{text}");
+            assert_eq!(c.span, Some((0, text.len())));
+            assert!(r.references[1].used_by.is_empty());
+            let r = check(&[&text], &[solo]);
+            assert_eq!(r.citations.len(), 1, "{text}");
+            assert!(r.references[0].used_by.is_empty(), "{text}");
+        }
+    }
+    let r = check(
+        &[
+            "尤其是余杉，金芳和姚夏（2017）。",
+            "研究发现，金芳和姚夏（2017）。",
+        ],
+        &[
+            "余杉、金芳、姚夏，2017，《三人》。",
+            "金芳、姚夏，2017，《二人》。",
+        ],
+    );
+    assert_eq!(r.citations[0].matched_reference_ids, [1]);
+    assert_eq!(r.citations[0].span.unwrap().0, "尤其是".len());
+    assert_eq!(r.citations[1].matched_reference_ids, [2]);
+    let r = check(
+        &[
+            "张永和 / Riley（2019）。",
+            "褚妍/和小雨（2019）。",
+            "图表/数据见周宁（2019）。",
+            "图表/参见周宁（2019）。",
+            "褚妍／见天泉（2019）。",
+        ],
+        &[
+            "张永和、Riley，2019，《甲》。",
+            "张永、Riley，2019，《乙》。",
+            "褚妍、和小雨，2019，《丙》。",
+            "褚妍、小雨，2019，《丁》。",
+            "周宁，2019，《戊》。",
+            "褚妍、见天泉，2019，《己》。",
+            "见天泉，2019，《庚》。",
+            "和小雨，2019，《辛》。",
+        ],
+    );
+    assert_eq!(r.citations.len(), 5);
+    for (c, id) in r.citations.iter().zip([1, 3, 5, 5, 6]) {
+        assert_eq!(c.matched_reference_ids, [id], "{}", c.raw);
+    }
+}
+
+#[test]
+fn unusual_joiners_keep_surnames_and_exclude_introductory_words() {
+    for surname in ["见", "如", "据", "和"] {
+        let full = format!("{surname}小汐");
+        let pair = format!("杨南、{full}，2019，《合著》。");
+        let solo = format!("{full}，2019，《独著》。");
+        let lead = format!("{full}、李多，2019，《甲》。");
+        let shorter = "小汐、李多，2019，《乙》。";
+        for join in ["／", " ｜以及 ", "、和"] {
+            let text = format!("{full}{join}李多（2019）");
+            let r = check(&[&text], &[&lead, shorter]);
+            assert_eq!(r.citations[0].matched_reference_ids, [1], "{text}");
+            assert_eq!(r.citations[0].span, Some((0, text.len())));
+            for prefix in ["", "参考", "尤其是", "参见"] {
+                let text = format!("{prefix}杨南{join}{full}（2019）");
+                let r = check(&[&text], &[&solo, &pair]);
+                assert_eq!(r.citations[0].matched_reference_ids, [2], "{text}");
+                assert_eq!(
+                    r.citations[0].span,
+                    Some((prefix.len(), text.len())),
+                    "{text}"
+                );
+                let r = check(&[&text], &[&solo]);
+                assert_eq!(r.citations.len(), 1, "{text}");
+                assert!(r.references[0].used_by.is_empty(), "{text}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_leading_surname_or_cue_needs_unambiguous_evidence() {
+    for cue in ["见", "如", "据"] {
+        let text = format!("{cue}天泉（2015）");
+        let long = format!("{cue}天泉，2015，《甲》。");
+        let short = "天泉，2015，《乙》。";
+        let r = check(&[&text], &[&long, short]);
+        assert_eq!(r.citations[0].status, Ambiguous, "{text}");
+        assert_eq!(r.citations[0].candidate_reference_ids, [1, 2]);
+        assert!(r.references.iter().all(|e| e.used_by.is_empty()));
+        assert_eq!(r.citations[0].span, Some((0, text.len())));
+        let r = check(&[&text], &[&long]);
+        assert_eq!(r.citations[0].matched_reference_ids, [1]);
+        let r = check(&[&text], &[short]);
+        assert_eq!(r.citations[0].matched_reference_ids, [1]);
+        let r = check(
+            &[
+                &format!("详见{text}"),
+                &format!("例如{text}"),
+                "参见天泉（2015）。",
+            ],
+            &[&long, short],
+        );
+        assert_eq!(r.citations[0].matched_reference_ids, [1]);
+        assert_eq!(r.citations[1].matched_reference_ids, [1]);
+        assert_eq!(r.citations[2].matched_reference_ids, [2]);
+    }
+}
+
+#[test]
 fn dated_entries_stay_separate_from_the_previous_journal_article() {
     let first = "Smith, T. (2019). The reading hall. Example Reports, 6(1), 1-9.";
     let last = "Miller, M. (2021). Library hours. Example Reports, 7(3), 11-18.";

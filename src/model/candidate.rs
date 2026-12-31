@@ -121,6 +121,7 @@ impl Display for CandidateHint {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum CandidateEvidence<R = usize> {
     SameAuthorYear(Vec<R>),
+    AuthorBoundary(Vec<R>),
     /// 未带后缀的条目可能是唯一入选项，说明仍列出同一基础年份的前三条例子。
     MissingSuffix {
         selected: Vec<R>,
@@ -163,6 +164,7 @@ impl CandidateEvidence {
         let list = |ids: &[usize]| ids.iter().copied().map(&get).collect();
         match self {
             SameAuthorYear(ids) => SameAuthorYear(list(ids)),
+            AuthorBoundary(ids) => AuthorBoundary(list(ids)),
             MissingSuffix { selected, examples } => MissingSuffix {
                 selected: list(selected),
                 examples: list(examples),
@@ -195,6 +197,7 @@ impl CandidateEvidence {
     pub(crate) fn message(&self) -> String {
         match self {
             Self::SameAuthorYear(ids) => format!("多个参考文献与该引文的首位作者和年份相同（候选：{}），无法确定唯一条目。", numbers(ids, ids.len())),
+            Self::AuthorBoundary(ids) => format!("首字可能是姓氏或引述词，两种读法都有同年文献。请核对署名和题名（候选：{}）。", numbers(ids, ids.len())),
             Self::MissingSuffix { examples, .. } => format!("同一首位作者同年存在多个带 a/b 后缀的条目（候选：{}），引文未提供年份后缀，无法确定唯一条目。", numbers(examples, 3)),
             Self::JoinedAuthors(ids) => format!("连字符并列作者写法对应多个同年参考文献条目（候选：{}），无法确定唯一条目。", numbers(ids, 3)),
             Self::RepeatedNumber(number, ids) => format!("参考文献编号 [{number}] 重复（对应条目：{}），无法确定唯一参考文献。", numbers(ids, 3)),

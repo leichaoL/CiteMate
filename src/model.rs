@@ -364,6 +364,8 @@ pub struct Citation {
     pub authors: Vec<String>,
     /// 仅登记带点的名字缩写。位置从 0 开始，无法分清姓和缩写时保留 None 供核对。
     pub(crate) initials: Vec<(usize, Option<String>)>,
+    /// 同一个首字既可能是姓氏，也可能是引述词。
+    pub(crate) alternative_first: Option<String>,
     pub year: Option<String>,
     pub et_al: bool,
     pub number: Option<i32>,

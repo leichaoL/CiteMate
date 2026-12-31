@@ -227,6 +227,22 @@ pub(super) fn narrative_names(
         }
     };
     let full = parse(value);
+    if let Some((left, right)) = byline::unusual_pair(value) {
+        if !value.contains('、') || !byline::known(&full.authors, entries) {
+            if let Some(authors) = byline::listed_pair(left, right, entries) {
+                return CitedNames {
+                    authors,
+                    ..Default::default()
+                };
+            }
+            let first = left
+                .strip_suffix(['和', '与', '及'])
+                .filter(|s| byline::name_group(s))
+                .unwrap_or(left);
+            let last = groups::following(right);
+            return parse(&format!("{first}、{last}"));
+        }
+    }
     // “张永和与周宁”也可能在第二个字处分开。仅用文末同序名单改判。
     static ADJACENT: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"([和与])\s*(?:以及|[和与及])").unwrap());
@@ -726,6 +742,7 @@ fn parse_author_year_citations(
                     kind: "括号式".to_owned(),
                     source_format: CitationFormat::AuthorYear,
                     authors: names.authors.clone(),
+                    alternative_first: byline::alternative_first(group.authors, &names.authors, ""),
                     initials: names.initials.clone(),
                     year: Some(year),
                     et_al: names.et_al,
@@ -850,6 +867,11 @@ fn parse_author_year_citations(
                 kind: "叙述式".to_owned(),
                 source_format: CitationFormat::AuthorYear,
                 authors: names.authors.clone(),
+                alternative_first: byline::alternative_first(
+                    authors_match.as_str(),
+                    &names.authors,
+                    prefix,
+                ),
                 initials: names.initials.clone(),
                 year: Some(year),
                 et_al: names.et_al,
@@ -1012,6 +1034,7 @@ fn parse_numeric_citations(
                 source_format: format,
                 authors: Vec::new(),
                 initials: Vec::new(),
+                alternative_first: None,
                 year: None,
                 et_al: false,
                 number: Some(number),

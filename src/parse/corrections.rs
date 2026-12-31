@@ -498,6 +498,7 @@ fn read(
         source_format: CitationFormat::AuthorYear,
         authors: vec![],
         initials: vec![],
+        alternative_first: None,
         year: None,
         number: None,
         et_al: false,

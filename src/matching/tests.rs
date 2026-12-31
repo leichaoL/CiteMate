@@ -54,6 +54,7 @@ fn test_citation(citation_id: usize, authors: &[&str], year: &str, et_al: bool) 
         kind: "测试".to_owned(),
         source_format: crate::CitationFormat::AuthorYear,
         initials: Vec::new(),
+        alternative_first: None,
         authors: authors.iter().map(|author| (*author).to_owned()).collect(),
         year: Some(year.to_owned()),
         et_al,

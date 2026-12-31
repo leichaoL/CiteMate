@@ -205,6 +205,24 @@ pub(crate) fn match_author_year_citations(
         let initial = index.by_first_year.get(&key).cloned().unwrap_or_default();
         let mut filtered = initial.clone();
         filtered.retain(|&i| fits_byline(citation, &references[i]));
+        if let Some(short) = &citation.alternative_first {
+            if let Some(other) = index.by_first_year.get(&(short.clone(), year.clone())) {
+                if !filtered.is_empty() {
+                    citation.status = CitationStatus::Ambiguous;
+                    citation.candidate_reference_ids = ReferenceMatchIndex::merge_in_order([
+                        filtered.as_slice(),
+                        other.as_slice(),
+                    ])
+                    .into_iter()
+                    .map(|i| references[i].entry_id)
+                    .collect();
+                    citation.explain(CandidateEvidence::AuthorBoundary(
+                        citation.candidate_reference_ids.clone(),
+                    ));
+                    continue;
+                }
+            }
+        }
         if citation.et_al
             && filtered.len() > 1
             && citation.authors.len() == 1
