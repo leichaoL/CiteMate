@@ -48,6 +48,47 @@ fn progress_counts_records_and_empty_results_offer_the_right_filter() {
 }
 
 #[test]
+fn undo_from_a_filtered_group_keeps_a_way_back_from_changes() {
+    for keyboard in [false, true] {
+        let file = exercise_manuscript(EXERCISE);
+        let mut w = exercise_window(&file);
+        let doc = w.checked_document();
+        w.key(Modifiers::NONE, Key::F5);
+        w.finish_pending();
+        w.click("查看变化");
+        w.click("标为已复核");
+        w.click("返回问题");
+        w.label("已复核 1/2");
+        w.key(Modifiers::CTRL, Key::F);
+        w.frame(vec![Event::Text("2022".into())]);
+        w.click("只看待复核");
+        w.key(Modifiers::NONE, Key::ArrowDown);
+        assert_eq!(counter(&w), (2, 2));
+        if keyboard {
+            w.key(Modifiers::CTRL, Key::Z);
+        } else {
+            w.click("撤销");
+        }
+        w.label("修改对比");
+        w.label("返回问题");
+        if keyboard {
+            w.key(Modifiers::NONE, Key::Escape);
+        } else {
+            w.click("返回问题");
+        }
+        assert_eq!(w.app.desk.query, "2022");
+        assert_eq!(counter(&w), (2, 2));
+        w.label("全稿已复核 0 / 4 条");
+        assert!(!w.shows("返回问题"));
+        let tree = w.output.platform_output.accesskit_update.as_ref().unwrap();
+        assert!(tree.nodes.iter().any(|(_, n)| {
+            n.label() == Some("只看待复核") && n.toggled() == Some(egui::accesskit::Toggled::True)
+        }));
+        assert_eq!(doc.version, crate::job::version(&file).unwrap());
+    }
+}
+
+#[test]
 fn compare_filters_preserve_the_old_draft_and_the_original_selection() {
     let draft = exercise_manuscript(EXERCISE);
     let edited = exercise_manuscript(&EXERCISE.replace("林远，2019", "林远，2020"));

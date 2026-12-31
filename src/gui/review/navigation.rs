@@ -214,6 +214,9 @@ impl Desk {
             for (i, checked) in old.rows {
                 self.now.issues[i].checked = checked;
             }
+            if !old.position.tab.grouped() {
+                self.remember_group();
+            }
             self.go_to(old.position);
             self.save_progress();
         }
