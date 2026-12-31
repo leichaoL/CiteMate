@@ -1,6 +1,7 @@
 //! 在高亮拆分后的正文 run 边界插入 Word 批注，保留原有批注和关系。
 use super::{
-    covered_runs, direct_child, escape_text, paragraph_runs, visible_segments, CommentScope,
+    covered_runs, direct_child, escape_text, paragraph_runs, refresh, visible_segments,
+    CommentScope, Parts,
 };
 use crate::docx::{
     flow::collect_paragraph_nodes,
@@ -16,7 +17,7 @@ use roxmltree::{Document, Node};
 use std::{collections::BTreeMap, fmt::Write, fs::File};
 use zip::ZipArchive;
 
-const COMMENTS: &str = "word/comments.xml";
+pub(super) const COMMENTS: &str = "word/comments.xml";
 const RELS: &str = "word/_rels/document.xml.rels";
 const TYPES: &str = "[Content_Types].xml";
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
@@ -85,7 +86,7 @@ fn anchor<'a>(
 
 pub(super) fn annotate(
     archive: &mut ZipArchive<File>,
-    replacements: &mut Vec<(&'static str, String)>,
+    replacements: &mut Parts,
     citations: &[Citation],
     refs: &[ReferenceEntry],
     rows: &[AuditRow],
@@ -108,9 +109,8 @@ pub(super) fn annotate(
     }) {
         by_block.entry(c.paragraph.block_index).or_default().push(c);
     }
-    let index = replacements.iter().position(|r| r.0 == "word/document.xml");
-    let xml = match index {
-        Some(i) => replacements[i].1.clone(),
+    let xml = match replacements.get("word/document.xml") {
+        Some(xml) => xml.clone(),
         None => read_archive_text(archive, "word/document.xml")?.context("缺少正文")?,
     };
     let doc = Document::parse(&xml)?;
@@ -191,8 +191,11 @@ pub(super) fn annotate(
     if ranges.is_empty() {
         return Ok((0, skipped));
     }
-    let comments = read_archive_text(archive, COMMENTS)?
-        .unwrap_or_else(|| format!(r#"<w:comments xmlns:w="{WORD}"/>"#));
+    let comments = match replacements.remove(COMMENTS) {
+        Some(xml) => xml,
+        None => read_archive_text(archive, COMMENTS)?
+            .unwrap_or_else(|| format!(r#"<w:comments xmlns:w="{WORD}"/>"#)),
+    };
     let old = Document::parse(&comments)?;
     let max = old
         .descendants()
@@ -225,16 +228,17 @@ pub(super) fn annotate(
             r#"<w:commentRangeStart{start_binding} w:id="{id}"/>"#
         ));
         tags.entry(b).or_default().push_str(&format!(r#"<w:commentRangeEnd{end_binding} w:id="{id}"/><w:r{end_binding}><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:commentReference w:id="{id}"/></w:r>"#));
-        added.push_str(&format!(
-            r#"<w:comment xmlns:w="{WORD}" w:id="{id}" w:author="{APP_NAME}">"#
-        ));
+        let mut body = String::new();
+        let mut text = String::new();
         for line in messages.iter().chain(&diagnostics).flat_map(|m| m.lines()) {
-            added.push_str(&format!(
-                "<w:p><w:r><w:t>{}</w:t></w:r></w:p>",
-                escape_comment_text(line)
-            ));
+            let line = escape_comment_text(line);
+            text.push_str(&line);
+            body.push_str(&format!("<w:p><w:r><w:t>{line}</w:t></w:r></w:p>"));
         }
-        added.push_str("</w:comment>");
+        let mark = refresh::comment_mark(&text);
+        added.push_str(&format!(
+            r#"<w:comment xmlns:w="{WORD}" w:id="{id}" w:author="{APP_NAME}"{mark}>{body}</w:comment>"#
+        ));
     }
     let mut output = String::with_capacity(xml.len() + count * 210);
     let mut cursor = 0;
@@ -245,12 +249,8 @@ pub(super) fn annotate(
     }
     output.push_str(&xml[cursor..]);
     Document::parse(&output)?;
-    if let Some(i) = index {
-        replacements[i].1 = output;
-    } else {
-        replacements.push(("word/document.xml", output));
-    }
-    replacements.push((COMMENTS, append(&comments, &added)?));
+    replacements.insert("word/document.xml", output);
+    replacements.insert(COMMENTS, append(&comments, &added)?);
     let rels=read_archive_text(archive,RELS)?.unwrap_or_else(||r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>"#.into());
     let links = Document::parse(&rels)?;
     let current = links
@@ -273,14 +273,14 @@ pub(super) fn annotate(
             .map(|i| format!("rIdWrc{i}"))
             .find(|id| !ids.contains(id.as_str()))
             .unwrap();
-        replacements.push((RELS,append(&rels,&format!(r#"<Relationship xmlns="http://schemas.openxmlformats.org/package/2006/relationships" Id="{id}" Type="{REL}" Target="comments.xml"/>"#))?));
+        replacements.insert(RELS,append(&rels,&format!(r#"<Relationship xmlns="http://schemas.openxmlformats.org/package/2006/relationships" Id="{id}" Type="{REL}" Target="comments.xml"/>"#))?);
     }
     let types = read_archive_text(archive, TYPES)?.context("缺少内容类型声明")?;
     if !Document::parse(&types)?
         .descendants()
         .any(|n| n.attribute("PartName") == Some("/word/comments.xml"))
     {
-        replacements.push((TYPES,append(&types,r#"<Override xmlns="http://schemas.openxmlformats.org/package/2006/content-types" PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>"#)?));
+        replacements.insert(TYPES,append(&types,r#"<Override xmlns="http://schemas.openxmlformats.org/package/2006/content-types" PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>"#)?);
     }
     Ok((count, skipped))
 }

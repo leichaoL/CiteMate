@@ -695,7 +695,7 @@ fn explicit_word_format_and_doi_use_reachable_bibliography_macros() {
 }
 
 #[test]
-fn word_comments_anchor_splits_preserve_existing_threads_and_report() {
+fn word_comments_refresh_split_anchors_and_preserve_report() {
     use citemate::{write_review_docx, HighlightPalette};
     let body = paragraph("正文前缀（张三，2022）后缀")
         + &paragraph("参考文献")
@@ -720,8 +720,10 @@ fn word_comments_anchor_splits_preserve_existing_threads_and_report() {
         assert_eq!((info.comments, info.comments_skipped), (2, 0));
         let mut archive = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
         for (part, tag, number) in [
-            ("word/document.xml", "commentReference", 2 * round),
-            ("word/comments.xml", "comment", 2 * round),
+            ("word/document.xml", "commentReference", 2),
+            ("word/document.xml", "commentRangeStart", 2),
+            ("word/document.xml", "commentRangeEnd", 2),
+            ("word/comments.xml", "comment", 2),
             ("word/_rels/document.xml.rels", "Relationship", 1),
             ("[Content_Types].xml", "Override", 1),
         ] {

@@ -220,9 +220,19 @@ pub(crate) fn visit_parts(
     archive: &mut ZipArchive<impl Read + Seek>,
     view: RevisionView,
     notes: Notes,
+    visit: impl FnMut(Part, &Document<'_>, Vec<ParagraphNode<'_, '_>>),
+) -> Result<Vec<String>> {
+    visit_xml_parts(|name| read_archive_text(archive, name), view, notes, visit)
+}
+
+// 导出时从已经清除上轮标记的 XML 读取。块序号与核查共用同一套遍历。
+pub(crate) fn visit_xml_parts(
+    mut read: impl FnMut(&'static str) -> Result<Option<String>>,
+    view: RevisionView,
+    notes: Notes,
     mut visit: impl FnMut(Part, &Document<'_>, Vec<ParagraphNode<'_, '_>>),
 ) -> Result<Vec<String>> {
-    let xml = read_archive_text(archive, BODY.name)?.context("DOCX 缺少 word/document.xml")?;
+    let xml = read(BODY.name)?.context("DOCX 缺少 word/document.xml")?;
     let document = Document::parse(&xml).context("无法解析 word/document.xml")?;
     let body = direct_child(document.root_element(), "body")
         .context("word/document.xml 中缺少文档正文")?;
@@ -254,7 +264,7 @@ pub(crate) fn visit_parts(
         if anchors.is_empty() {
             continue;
         }
-        let Some(xml) = read_archive_text(archive, part.name)? else {
+        let Some(xml) = read(part.name)? else {
             if notes == Notes::Required {
                 bail!("正文引用了 {label}，但 DOCX 缺少 {}", part.name);
             }

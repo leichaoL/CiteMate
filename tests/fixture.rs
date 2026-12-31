@@ -37,6 +37,8 @@ mod output_xml;
 mod periodicals;
 #[path = "fixture/reference_corrections.rs"]
 mod reference_corrections;
+#[path = "fixture/refresh.rs"]
+mod refresh;
 #[path = "fixture/year_groups.rs"]
 mod year_groups;
 mod zh;
@@ -1454,7 +1456,25 @@ fn fixture_endnote_after_footnote_without_citations_keeps_its_position() {
     assert_eq!((summary.highlighted, summary.skipped), (1, 0));
     assert_eq!(highlighted_part_xml(&out, "word/footnotes.xml"), footnotes);
     let xml = highlighted_part_xml(&out, "word/endnotes.xml");
-    assert!(xml.contains(r#"w:fill="3F8F6B"/></w:rPr><w:t>[1]</w:t>"#));
+    let w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    let marked: Vec<_> = doc
+        .descendants()
+        .filter(|r| {
+            r.has_tag_name((w, "r"))
+                && r.descendants().any(|s| {
+                    s.has_tag_name((w, "shd")) && s.attribute((w, "fill")) == Some("3F8F6B")
+                })
+        })
+        .map(|r| {
+            r.children()
+                .find(|t| t.has_tag_name((w, "t")))
+                .unwrap()
+                .text()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(marked, ["[1]"]);
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
 }
 

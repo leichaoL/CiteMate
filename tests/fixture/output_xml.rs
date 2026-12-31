@@ -110,7 +110,7 @@ fn comment_range_and_reference_resolve_at_their_own_insertion_points() {
     let bytes = mini_docx_from_parts(&xml, MINIMAL_FOOTNOTES, MINIMAL_ENDNOTES);
     let (mut result, mut path) = check_fixture(&bytes, &CheckOptions::default());
     let source = path.clone();
-    for count in 1..=2 {
+    for _ in 1..=2 {
         assert_eq!(result.stats().missing, 1);
         path = review(&path, &result, true);
         let xml = highlighted_document_xml(&path);
@@ -122,7 +122,15 @@ fn comment_range_and_reference_resolve_at_their_own_insertion_points() {
             .filter(|n| n.has_tag_name((W, "comment")))
             .map(|n| n.attribute((W, "id")).unwrap())
             .collect();
-        assert_eq!(ids.len(), count);
+        assert_eq!(ids.len(), 1);
+        for tag in ["commentRangeStart", "commentRangeEnd", "commentReference"] {
+            assert_eq!(
+                doc.descendants()
+                    .filter(|n| n.has_tag_name((W, tag)))
+                    .count(),
+                1
+            );
+        }
         for &id in &ids {
             let marker = |tag: &str| {
                 doc.descendants()

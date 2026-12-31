@@ -11,16 +11,17 @@
 //! 只读原则：源 DOCX 只读，输出路径与输入路径相同会直接报错。
 
 mod comments;
+mod refresh;
 use crate::output::HIGHLIGHT;
 use anyhow::{Context, Result};
 use roxmltree::{Document, Node};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use zip::ZipArchive;
 
-use crate::docx::flow::{visit_parts, Notes, ParagraphNode};
+use crate::docx::flow::{visit_xml_parts, Notes, ParagraphNode};
 use crate::docx::traversal::{visible_segments, SegmentKind as SegKind, TextSegment as Seg};
 use crate::docx::xml::{
     direct_child, escape_attr, is_named, is_word_element, is_xml_marker, local_name, word_binding,
@@ -251,7 +252,8 @@ fn write_docx(
 ) -> Result<HighlightSummary> {
     let destination = HIGHLIGHT.prepare(output, source, overwrite)?;
     let mut archive = crate::docx::open_archive(source)?;
-    let mut replacements = Vec::new();
+    let mut replacements = Parts::new();
+    let mut input = refresh::prepare(&mut archive, &mut replacements, citations, references)?;
     let issues_only = review.is_some_and(|(_, o)| o.issues_only);
     let include =
         |c: &&Citation| !issues_only || c.status != CitationStatus::Matched || c.format_issue;
@@ -271,24 +273,29 @@ fn write_docx(
     } else {
         Notes::Exclude
     };
-    visit_parts(&mut archive, view, notes, |part, document, paragraphs| {
-        let targets = citations
-            .iter()
-            .filter(include)
-            .filter(|citation| citation.paragraph.note_type.as_deref() == part.note_type);
-        let entries = if part.note_type.is_none() {
-            references
-        } else {
-            &[]
-        };
-        let (plan, counts) = build_plan(&paragraphs, targets, entries, view);
-        if !plan.whole.is_empty() || !plan.splits.is_empty() {
-            replacements.push((part.name, serialize_document(document, &plan, palette)));
-        }
-        summary.highlighted += counts.highlighted;
-        summary.skipped -= counts.highlighted;
-        summary.red_references += counts.red_references;
-    })?;
+    visit_xml_parts(
+        |name| Ok(input.remove(name)),
+        view,
+        notes,
+        |part, document, paragraphs| {
+            let targets = citations
+                .iter()
+                .filter(include)
+                .filter(|citation| citation.paragraph.note_type.as_deref() == part.note_type);
+            let entries = if part.note_type.is_none() {
+                references
+            } else {
+                &[]
+            };
+            let (plan, counts) = build_plan(&paragraphs, targets, entries, view);
+            if !plan.whole.is_empty() || !plan.splits.is_empty() {
+                replacements.insert(part.name, serialize_document(document, &plan, palette));
+            }
+            summary.highlighted += counts.highlighted;
+            summary.skipped -= counts.highlighted;
+            summary.red_references += counts.red_references;
+        },
+    )?;
     if let Some((rows, options)) = review.filter(|(_, o)| o.comments != CommentScope::Off) {
         (summary.comments, summary.comments_skipped) = comments::annotate(
             &mut archive,
@@ -792,10 +799,15 @@ fn write_shaded_properties(
     out: &mut String,
 ) {
     let binding = word_binding(properties.unwrap_or(run));
+    let mut original = None;
     let shade_binding = if let Some(rpr) = properties {
         write_start_tag(rpr, out);
         for child in rpr.children() {
-            write_node_raw(child, out);
+            if is_word_element(child) && is_named(child, "shd") {
+                original = Some(child);
+            } else {
+                write_node_raw(child, out);
+            }
         }
         binding.as_str()
     } else {
@@ -805,8 +817,10 @@ fn write_shaded_properties(
         ""
     };
     let [red, green, blue] = palette.color(color);
+    let fill = format!("{red:02X}{green:02X}{blue:02X}");
+    let mark = refresh::shade_mark(&fill, original);
     out.push_str(&format!(
-        r#"<w:shd{shade_binding} w:val="clear" w:color="auto" w:fill="{red:02X}{green:02X}{blue:02X}"/>"#
+        r#"<w:shd{shade_binding} w:val="clear" w:color="auto" w:fill="{fill}"{mark}/>"#
     ));
     if let Some(rpr) = properties {
         write_end_tag(rpr, out);
@@ -893,11 +907,13 @@ fn escape_text(value: &str) -> String {
         .replace('>', "&gt;")
 }
 
+type Parts = BTreeMap<&'static str, String>;
+
 /// 重写 ZIP：其余部件原样复制，指定的 XML 部件替换为高亮版本。
 fn rewrite_zip(
     mut archive: ZipArchive<impl Read + std::io::Seek>,
     out_file: &mut File,
-    replacements: &[(&str, String)],
+    replacements: &Parts,
 ) -> Result<()> {
     let mut writer = zip::ZipWriter::new(out_file);
     for index in 0..archive.len() {
@@ -905,7 +921,7 @@ fn rewrite_zip(
             .by_index(index)
             .with_context(|| format!("无法读取 DOCX 部件索引 {index}"))?;
         let name = entry.name()?.into_owned();
-        let Some((_, replacement)) = replacements.iter().find(|(part, _)| *part == name) else {
+        let Some(replacement) = replacements.get(name.as_str()) else {
             writer
                 .raw_copy_file(entry)
                 .with_context(|| format!("无法复制部件 {name}"))?;
@@ -1039,7 +1055,10 @@ mod tests {
             ..SerializePlan::default()
         };
         let out = serialize_document(&doc, &plan, HighlightPalette::default());
-        let first = r#"<w:r><w:rPr><x:mark/><w:shd w:val="clear" w:color="auto" w:fill="3F8F6B"/></w:rPr><w:t>[1]</w:t></w:r>"#;
+        let first = format!(
+            r#"<w:r><w:rPr><x:mark/><w:shd w:val="clear" w:color="auto" w:fill="3F8F6B"{}/></w:rPr><w:t>[1]</w:t></w:r>"#,
+            refresh::shade_mark("3F8F6B", None)
+        );
         let last = "<w:r><w:rPr><x:mark/></w:rPr><w:t>文</w:t></w:r>";
         assert_eq!(out, format!("{start}{first}{last}{end}"));
         let read = Document::parse(&out).unwrap();
@@ -1068,8 +1087,8 @@ mod tests {
         };
         let palette = HighlightPalette::new([1, 2, 3], [4, 5, 6], [7, 8, 9]);
         let out = serialize_document(&document, &plan, palette);
-        assert!(out.contains(
-            "<w:r><w:rPr><w:b/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"040506\"/></w:rPr><w:t>abc</w:t></w:r>"
+        assert!(out.contains(&format!(
+            "<w:r><w:rPr><w:b/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"040506\"{}/></w:rPr><w:t>abc</w:t></w:r>",refresh::shade_mark("040506",None))
         ));
         // 无 rPr 的 run 也能整体高亮
         let xml2 = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
@@ -1084,7 +1103,7 @@ mod tests {
         };
         let out2 = serialize_document(&document2, &plan2, palette);
         assert!(
-            out2.contains("<w:r><w:rPr><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"040506\"/></w:rPr><w:t>x</w:t></w:r>")
+            out2.contains(&format!("<w:r><w:rPr><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"040506\"{}/></w:rPr><w:t>x</w:t></w:r>",refresh::shade_mark("040506",None)))
         );
     }
 
@@ -1114,8 +1133,8 @@ mod tests {
         };
         let out = serialize_document(&document, &plan, HighlightPalette::default());
         assert!(out.contains("<w:t>Smith (2020)</w:t>"));
-        assert!(out.contains(
-            "<w:r><w:rPr><w:b/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"3F8F6B\"/></w:rPr><w:t>Smith (2020)</w:t></w:r>"
+        assert!(out.contains(&format!(
+            "<w:r><w:rPr><w:b/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"3F8F6B\"{}/></w:rPr><w:t>Smith (2020)</w:t></w:r>",refresh::shade_mark("3F8F6B",None))
         ));
         // 后缀 " said" 以空格开头，切割后必须保留 xml:space="preserve"。
         assert!(
