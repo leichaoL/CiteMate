@@ -739,6 +739,29 @@ fn review_progress_unavailable_directory_shows_a_result_warning() {
 }
 
 #[test]
+fn damaged_correction_memory_warns_in_results_and_preserves_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("corrections.json");
+    fs::write(&path, b"broken").unwrap();
+    let saved = fs::metadata(&path).unwrap().modified().unwrap();
+    let mut w = Window::setup(egui::vec2(920., 700.), Theme::Dark, 18);
+    w.app.load_portable_settings(Ok(dir.path().to_owned()));
+    w.frame(vec![]);
+    w.drop_manuscript(&exercise_manuscript(EXERCISE));
+    w.click("开始核查");
+    let doc = w.checked_document();
+    w.label("本次核查未沿用纠错记忆");
+    w.key(Modifiers::NONE, Key::Space);
+    assert!(dir.path().join("review-progress.json").is_file());
+    w.key(Modifiers::NONE, Key::F5);
+    w.finish_pending();
+    w.label("本次核查未沿用纠错记忆");
+    assert_eq!(w.checked_document().version, doc.version);
+    assert_eq!(fs::read(&path).unwrap(), b"broken");
+    assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), saved);
+}
+
+#[test]
 fn f5_and_recheck_button_retain_the_filtered_problem_list() {
     let mut w = review_window();
     let before = counter(&w);

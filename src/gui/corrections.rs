@@ -23,7 +23,7 @@ struct Book {
 #[derive(Default)]
 pub(super) struct Store {
     book: Book,
-    error: Option<String>,
+    pub(super) error: Option<String>,
     pub(super) confirm_clear: bool,
     manager: Option<manager::Manager>,
 }
