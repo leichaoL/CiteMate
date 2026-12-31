@@ -200,6 +200,13 @@ impl ReferenceCheckerApp {
                 }
                 ui.separator();
             }
+            if ui
+                .add_enabled(!self.checking(), widgets::button("纠错记忆"))
+                .clicked()
+            {
+                self.open_memory_manager();
+                ui.close();
+            }
             if ui.add(widgets::button("应用设置")).clicked() {
                 self.app_settings = true;
                 ui.close();

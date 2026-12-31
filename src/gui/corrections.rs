@@ -1,4 +1,5 @@
 //! 桌面端独有的本机记忆。只在纠错核查成功后提交新状态。
+mod manager;
 use super::*;
 use crate::job::Job;
 use anyhow::{ensure, Context, Result};
@@ -24,6 +25,7 @@ pub(super) struct Store {
     book: Book,
     error: Option<String>,
     pub(super) confirm_clear: bool,
+    manager: Option<manager::Manager>,
 }
 
 impl Book {
@@ -52,15 +54,24 @@ impl Store {
         }
     }
     pub(super) fn current(&self) -> Corrections {
+        self.book.current()
+    }
+}
+
+impl Book {
+    fn current(&self) -> Corrections {
         let mut data = Corrections {
-            edits: self.book.body.clone(),
-            rules: self.book.rules.clone(),
-            reminders: self.book.reminders.clone(),
+            edits: self.body.clone(),
+            rules: self.rules.clone(),
+            reminders: self.reminders.clone(),
             ..Default::default()
         };
-        data.references.memory.clone_from(&self.book.references);
+        data.references.memory.clone_from(&self.references);
         data
     }
+}
+
+impl Store {
     pub(super) fn save(&mut self, prefs: Option<&Path>, data: &Corrections) -> Result<()> {
         if let Some(error) = &self.error {
             anyhow::bail!("{error}")
@@ -95,6 +106,9 @@ impl Store {
             );
         }
         self.book = book;
+        if let Some(manager) = &mut self.manager {
+            manager.invalidate();
+        }
         Ok(())
     }
 }
@@ -130,6 +144,7 @@ impl ReferenceCheckerApp {
     }
 
     pub(super) fn correction_settings(&mut self, ui: &mut egui::Ui) {
+        let busy = self.checking();
         if let Some(error) = &self.correction_store.error {
             ui.colored_label(palette(ui).status_ink(palette(ui).error), error);
         }
@@ -156,20 +171,25 @@ impl ReferenceCheckerApp {
                     if ui.add(widgets::button("取消")).clicked() {
                         *clear = false;
                     }
-                    if ui
-                        .add_enabled(!editor.running, widgets::button("确认清空"))
-                        .clicked()
-                    {
+                    if ui.add_enabled(!busy, widgets::button("确认清空")).clicked() {
                         data.edits.clear();
                         data.references.memory = Default::default();
                         editor.queue(data.clone(), None);
                         *clear = false;
                     }
-                } else if ui
-                    .add_enabled(!editor.running, widgets::button("清空手动纠错记忆"))
-                    .clicked()
-                {
-                    *clear = true;
+                } else {
+                    if ui
+                        .add_enabled(!busy, widgets::button("管理纠错记忆"))
+                        .clicked()
+                    {
+                        self.correction_store.manager = Some(manager::Manager::new(true));
+                    }
+                    if ui
+                        .add_enabled(!busy, widgets::button("清空手动纠错记忆"))
+                        .clicked()
+                    {
+                        *clear = true;
+                    }
                 }
             });
             if *clear {
@@ -185,10 +205,7 @@ impl ReferenceCheckerApp {
         for text in &book.reminders {
             ui.horizontal_wrapped(|ui| {
                 ui.label(format!("仅提示 · {text}"));
-                if ui
-                    .add_enabled(!editor.running, widgets::button("停止提示"))
-                    .clicked()
-                {
+                if ui.add_enabled(!busy, widgets::button("停止提示")).clicked() {
                     data.reminders.retain(|s| s != text);
                     editor.queue(data.clone(), None);
                 }
@@ -197,17 +214,14 @@ impl ReferenceCheckerApp {
         for &rule in rules {
             ui.horizontal_wrapped(|ui| {
                 ui.label(rule.label());
-                if ui
-                    .add_enabled(!editor.running, widgets::button("停用"))
-                    .clicked()
-                {
+                if ui.add_enabled(!busy, widgets::button("停用")).clicked() {
                     data.rules.retain(|r| *r != rule);
                     editor.queue(data.clone(), None);
                 }
             });
         }
         if ui
-            .add_enabled(!editor.running, widgets::button("停用全部个人规则"))
+            .add_enabled(!busy, widgets::button("停用全部个人规则"))
             .clicked()
         {
             data.rules.clear();

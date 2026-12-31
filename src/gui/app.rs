@@ -54,7 +54,9 @@ impl ReferenceCheckerApp {
 
     pub(super) fn draw_page(&mut self, ui: &mut egui::Ui) -> Option<ResultViewMetrics> {
         if self.app_settings {
-            self.draw_preferences(ui);
+            if !self.draw_memory_manager(ui) {
+                self.draw_preferences(ui);
+            }
             self.submit_correction();
             return None;
         }
@@ -296,7 +298,7 @@ impl ReferenceCheckerApp {
         }
         let key = |mods, key| ctx.input_mut(|i| i.consume_key(mods, key));
         if self.app_settings {
-            if key(Modifiers::NONE, Key::Escape) {
+            if key(Modifiers::NONE, Key::Escape) && !self.leave_memory_manager() {
                 self.close_preferences();
             }
             return;

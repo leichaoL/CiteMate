@@ -40,7 +40,7 @@ fn checked_result_does_not_end_the_job_before_completion() {
     );
 }
 
-fn disabled(w: &Window, label: &str) -> bool {
+pub(super) fn disabled(w: &Window, label: &str) -> bool {
     let tree = w.output.platform_output.accesskit_update.as_ref().unwrap();
     let (_, node) = tree
         .nodes

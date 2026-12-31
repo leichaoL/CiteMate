@@ -111,6 +111,18 @@ fn same_byline(a: &ReferenceFields, b: &ReferenceFields) -> bool {
 }
 
 impl<T> Mark<T> {
+    // 只从当前核查的文稿取原文。摘要未命中或命中多处时不猜测。
+    fn excerpt(&self, source: Option<&Source>, boundary: bool) -> Option<String> {
+        let source = source?;
+        let keys = if boundary {
+            &source.segments
+        } else {
+            &source.keys
+        };
+        let range = self.locate(source, keys, &mut false)?;
+        Some(source.paragraphs[range].join(if boundary { " ⏐ " } else { " " }))
+    }
+
     fn new(source: &Source, keys: &[Digest], range: Range<usize>, value: T) -> Self {
         let parts = keys[range.clone()].to_vec();
         let repeated = keys
@@ -154,7 +166,79 @@ impl<T> Mark<T> {
     }
 }
 
+impl ReferenceEdits {
+    /// 顺序与 ReferenceMemory::remove 一致。只在管理页面打开时取得已定位的原文。
+    pub fn memory_descriptions(&self) -> Vec<String> {
+        let source = self.source.as_deref();
+        let mut rows = Vec::with_capacity(self.memory.len());
+        let mut add = |action: &str, excerpt: Option<String>| {
+            rows.push(match excerpt {
+                Some(text) => format!("{action}　·　本稿　{text}"),
+                None => format!("{action}　·　未定位原文"),
+            });
+        };
+        for mark in &self.memory.boundaries {
+            add(
+                if mark.value {
+                    "拆分条目"
+                } else {
+                    "合并条目"
+                },
+                mark.excerpt(source, true),
+            );
+        }
+        for mark in &self.memory.fields {
+            let mut parts = Vec::new();
+            if let Some(fields) = &mark.value.byline {
+                let more = if fields.more { "等" } else { "" };
+                parts.push(format!(
+                    "修正署名和年份　{}{more} {}",
+                    fields.authors, fields.year
+                ));
+            }
+            if let Some(number) = &mark.value.number {
+                parts.push(
+                    match number {
+                        Number::Automatic => "使用自动编号",
+                        Number::Printed => "使用原文编号",
+                        Number::Omit(_) => "忽略编号",
+                    }
+                    .to_owned(),
+                );
+            }
+            add(&parts.join(" · "), mark.excerpt(source, false));
+        }
+        for plan in self.memory.legacy.values() {
+            add(
+                &format!("旧版整表纠错（{} 条文献）", plan.groups.len()),
+                None,
+            );
+        }
+        rows
+    }
+}
+
 impl ReferenceMemory {
+    /// 只移除选中的记忆，重新核查时再根据剩余的记忆分组。
+    pub fn remove(&mut self, index: usize) {
+        if index < self.boundaries.len() {
+            self.boundaries.remove(index);
+            return;
+        }
+        let index = index - self.boundaries.len();
+        if index < self.fields.len() {
+            self.fields.remove(index);
+            return;
+        }
+        let key = self
+            .legacy
+            .keys()
+            .nth(index - self.fields.len())
+            .unwrap()
+            .clone();
+        self.legacy.remove(&key);
+    }
+
     pub(super) fn import_fields(
         &mut self,
         source: &Source,

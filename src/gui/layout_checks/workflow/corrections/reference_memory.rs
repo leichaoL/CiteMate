@@ -1,6 +1,82 @@
 use super::*;
 
 #[test]
+fn memory_manager_from_home_removes_only_the_filtered_body_record() {
+    let path = exercise_manuscript(PAPER);
+    let prefs = path.with_extension("json");
+    let result =
+        citemate::check_with_corrections(&path, &Default::default(), &mut Corrections::default())
+            .unwrap()
+            .0;
+    let sites: Vec<_> = result.missing_citations().iter().map(Site::from).collect();
+    let mut data = Corrections::default()
+        .change(&result, &sites, true)
+        .unwrap();
+    data.reminders.push("原有提醒".into());
+    let mut home = Window::setup(egui::vec2(920., 700.), Theme::Light, 18);
+    home.app.preference_path = Some(prefs.clone());
+    home.app.correction_store.save(Some(&prefs), &data).unwrap();
+    home.frame(vec![]);
+    home.click("更多");
+    home.click("纠错记忆");
+    home.click("搜索原文、作者或操作");
+    home.frame(vec![Event::Text("周宁".into())]);
+    home.click("删除");
+    home.key(Modifiers::NONE, Key::Escape);
+    home.click("删除");
+    home.click("确认删除");
+    home.label("没有符合条件的记忆");
+    home.click("←  返回首页");
+    let mut loaded = crate::gui::corrections::Store::default();
+    loaded.load(&prefs);
+    let reread = loaded.current();
+    let kept: Vec<_> = data
+        .edits
+        .into_iter()
+        .filter(|e| !e.text.contains("周宁"))
+        .collect();
+    assert!(!kept.is_empty());
+    assert_eq!(reread.edits, kept);
+    assert_eq!(reread.reminders, data.reminders);
+}
+
+#[test]
+fn memory_manager_search_and_remove_rechecks_the_open_document() {
+    let path = exercise_manuscript(
+        "详见林远〔2019：17〕。\n参考文献\n林远，2019，《春山》。\n周宁，2021，《旧城》。",
+    );
+    let original = crate::job::version(&path).unwrap();
+    let prefs = path.with_extension("json");
+    let store = path.with_file_name("corrections.json");
+    let mut w = open(&path, &prefs);
+    w.click("疑似漏识别 1 处");
+    w.click(CHECK);
+    w.click("问题清单");
+    references(&mut w);
+    w.click("文献纠错");
+    w.click("合并下条");
+    w.click("合并并核查");
+    let saved = fs::read(&store).unwrap();
+    w.click("更多");
+    w.click("纠错记忆");
+    w.click("搜索原文、作者或操作");
+    w.frame(vec![Event::Text("旧城".into())]);
+    w.label("导出清单");
+    w.click("删除");
+    w.click("取消");
+    assert_eq!(saved, fs::read(&store).unwrap());
+    w.click("删除");
+    w.click("确认删除");
+    w.label("没有符合条件的记忆");
+    w.click("←  返回核查结果");
+    assert_eq!(w.checked_document().result.references.len(), 2);
+    let w = open(&path, &prefs);
+    assert_eq!(w.checked_document().result.stats().matched, 1);
+    assert_eq!(w.checked_document().result.references.len(), 2);
+    assert_eq!(crate::job::version(&path).unwrap(), original);
+}
+
+#[test]
 fn global_memory_settings_clear_all_only_after_confirmation_and_keep_rules() {
     let paper = "详见林远〔2019：17〕。\n参考文献\n林远，2019，《春山》。\n周宁，2021，《旧城》。";
     let first = exercise_manuscript(paper);
@@ -29,6 +105,25 @@ fn global_memory_settings_clear_all_only_after_confirmation_and_keep_rules() {
         w.click("更多");
         w.click("应用设置");
         w.wheel(egui::vec2(0., -650.));
+        if !loaded {
+            w.ctx.enable_accesskit();
+            let (_tx, rx) = std::sync::mpsc::channel();
+            w.app.session.receiver = Some(rx);
+            w.frame(vec![]);
+            for label in [
+                "管理纠错记忆",
+                "清空手动纠错记忆",
+                "停用",
+                "停用全部个人规则",
+            ] {
+                assert!(checking::disabled(&w, label), "核查中仍能操作{label}");
+            }
+            w.app.session.receiver = None;
+            w.frame(vec![]);
+        }
+        w.click("管理纠错记忆");
+        w.label("显示 2 / 2 条");
+        w.click("←  返回应用设置");
         w.click("清空手动纠错记忆");
         w.click("取消");
         assert_eq!(fs::read(&store).unwrap(), saved);
