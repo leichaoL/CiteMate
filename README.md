@@ -5,11 +5,9 @@
 
 <p align="center">核对 Word 文稿中的引文和参考文献，找出缺少出处的引文和未被引用的文献。</p>
 
-**[下载 Windows x64 版 0.22.12](https://github.com/leichaoL/CiteMate/releases/download/v0.22.12/CiteMate-x64.exe)** · [版本日志](CHANGELOG.md) · [反馈问题](https://github.com/leichaoL/CiteMate/issues) · [命令行](#命令行) · [开发](#开发)
+**[下载 Windows x64 版](https://github.com/leichaoL/CiteMate/releases/download/v0.22.13/CiteMate-x64.exe)** · **版本 0.22.13** · [版本日志](CHANGELOG.md) · [反馈问题](https://github.com/leichaoL/CiteMate/issues) · [命令行](#命令行) · [开发](#开发)
 
 把 `CiteMate-x64.exe` 放在可写的文件夹里，双击运行。拖入一份 `.docx`，确认文件名，点「开始核查」。程序在本机读取文稿，自动识别作者—年份制和数字编号制。核查无需安装 Word 或 Zotero，原稿保持不变。
-
-截图和操作说明基于 **版本 0.22.13**（开发中）。
 
 ![选中「年份不同」，引文助手在原句和候选文献中分别标出 2019 和 2020。](assets/guide/review.png)
 
@@ -180,7 +178,7 @@ python scripts/collect-licenses.py --check
 
 发布前更新 `Cargo.toml`、`Cargo.lock`、本页版本和下载链接，写好[版本日志](CHANGELOG.md)首项。暂存后运行 `python scripts/release.py` 核对公开文件和版本。加 `--pack` 可在本机生成发行文件和说明，要求 `target/distribution/` 尚不存在。
 
-[Windows 工作流](.github/workflows/windows.yml)只在手动运行或推送 `v*` 标签时构建。手动运行仅作验证。发布时，先将提交合入 `main`，再推送对应的版本标签（如 `v0.22.12`）。验证通过后，工作流将日志首项和 SHA-256 写入发布说明，只上传 `CiteMate-x64.exe`。
+[Windows 工作流](.github/workflows/windows.yml)只在手动运行或推送 `v*` 标签时构建。手动运行仅作验证。发布时，先将提交合入 `main`，再推送对应的版本标签（如 `v0.22.13`）。验证通过后，工作流将日志首项和 SHA-256 写入发布说明，只上传 `CiteMate-x64.exe`。
 
 变更依赖并构建后，运行 `python scripts/collect-licenses.py` 更新第三方声明。样式维护见[内置资源](assets/csl/README.md)和[样式库更新](docs/csl-publishing.md)。
 
